@@ -133,14 +133,6 @@ class UserFlag(Base):  # centang biru manual dan status blokir, diatur owner
     banned = Column(Boolean, default=False)
 
 
-class BadgeFlag(Base):  # centang warna lain (selain biru di UserFlag): merah & abu-abu manual oleh owner, kuning otomatis saat daftar (tabel baru biar gak perlu ALTER tabel lama)
-    __tablename__ = "badge_flags"
-    player_id = Column(String(12), primary_key=True)
-    red = Column(Boolean, nullable=True)     # True = diberi owner, selain itu dianggap tidak ada
-    gray = Column(Boolean, nullable=True)    # True = diberi owner, selain itu dianggap tidak ada
-    yellow = Column(Boolean, nullable=True)  # override manual owner: True = paksa ada, False = paksa dicabut, None = otomatis (akun yang daftar dalam YELLOW_DAYS hari terakhir)
-
-
 class Media(Base):  # foto/video di chat & status. File di Cloudinary (provider "cld") atau, khusus foto kecil, di database ("db")
     __tablename__ = "media"
     id = Column(String(24), primary_key=True)
@@ -216,148 +208,67 @@ class PushSub(Base):  # perangkat yang mengaktifkan notifikasi
     created_at = Column(DateTime, server_default=func.now())
 
 
-class StaffRole(Base):  # peran staf selain owner. role: "mod" = moderator (boleh tangani laporan dan blokir, tidak boleh hapus akun)
-    __tablename__ = "staff_roles"
+class MsgMeta(Base):  # keterangan tambahan pesan: balasan, dihapus, kedaluwarsa
+    __tablename__ = "msg_meta"
+    msg_id = Column(Integer, primary_key=True)
+    reply_to = Column(Integer, nullable=True)
+    deleted = Column(Boolean, default=False)
+    expires_at = Column(DateTime, nullable=True, index=True)
+
+
+class Reaction(Base):
+    __tablename__ = "reactions"
+    msg_id = Column(Integer, primary_key=True)
     player_id = Column(String(12), primary_key=True)
-    role = Column(String(10), nullable=False, default="mod")
-    by = Column(String(12), default="")
-    created_at = Column(DateTime, server_default=func.now())
+    emoji = Column(String(8), nullable=False)
 
 
-class AuditLog(Base):  # catatan tindakan owner dan moderator
-    __tablename__ = "audit_log"
-    id = Column(Integer, primary_key=True)
-    actor = Column(String(12), nullable=False, index=True)
-    action = Column(String(24), nullable=False)
-    target = Column(String(40), default="")
-    detail = Column(String(200), default="")
-    created_at = Column(DateTime, server_default=func.now(), index=True)
+class Typing(Base):  # siapa sedang mengetik ke siapa (berlaku beberapa detik)
+    __tablename__ = "typing"
+    player_id = Column(String(12), primary_key=True)
+    to_id = Column(String(16), nullable=False, index=True)
+    ts = Column(DateTime)
 
 
-class RoomExt(Base):  # tabel baru (bukan ALTER) untuk foto grup/saluran
+class RoomExt(Base):  # foto grup/saluran
     __tablename__ = "room_ext"
     room_id = Column(Integer, primary_key=True)
     avatar = Column(Text, default="")
 
 
-class MsgReply(Base):  # pesan ini membalas pesan lain (tabel baru, bukan ALTER; kutipan dibuat server dari pesan aslinya)
-    __tablename__ = "msg_reply"
-    message_id = Column(Integer, primary_key=True)
-    reply_to = Column(Integer, nullable=False, index=True)
+class ChatPref(Base):  # chat yang disematkan
+    __tablename__ = "chat_pref"
+    owner = Column(String(12), primary_key=True)
+    key = Column(String(16), primary_key=True)
 
 
-class RoomAdmin(Base):  # admin tambahan di grup (selain pemilik); tabel baru, bukan ALTER
-    __tablename__ = "room_admins"
-    room_id = Column(Integer, primary_key=True)
+class Disappear(Base):  # pengaturan pesan hilang otomatis per percakapan
+    __tablename__ = "disappear"
+    key = Column(String(40), primary_key=True)
+    secs = Column(Integer, default=0)
+
+
+class Role(Base):  # peran moderator
+    __tablename__ = "roles"
     player_id = Column(String(12), primary_key=True)
+    role = Column(String(10), default="mod")
 
 
-class ChatMute(Base):  # chat yang dibisukan (notifikasi push tidak dikirim); chat = ID teman atau "R-<id>"
-    __tablename__ = "chat_mutes"
-    player_id = Column(String(12), primary_key=True)
-    chat = Column(String(14), primary_key=True)
-
-
-class RoomInvite(Base):  # tautan undangan grup/saluran
-    __tablename__ = "room_invites"
-    room_id = Column(Integer, primary_key=True)
-    code = Column(String(16), unique=True, nullable=False, index=True)
-
-
-class MsgReaction(Base):  # reaksi emoji di pesan: satu reaksi per orang per pesan
-    __tablename__ = "msg_reactions"
-    message_id = Column(Integer, primary_key=True)
-    player_id = Column(String(12), primary_key=True)
-    emoji = Column(String(16), nullable=False)
-
-
-class MsgEdit(Base):  # penanda pesan sudah diedit (tabel baru, bukan ALTER)
-    __tablename__ = "msg_edits"
-    message_id = Column(Integer, primary_key=True)
-    at = Column(DateTime)
-
-
-class MsgPin(Base):  # pesan yang disematkan di sebuah chat; chat = "R-<id>" atau "<idA>:<idB>" (urut)
-    __tablename__ = "msg_pins"
-    chat = Column(String(30), primary_key=True)
-    message_id = Column(Integer, nullable=False)
-    by = Column(String(12), default="")
-
-
-class ChatPin(Base):  # chat yang disematkan di atas daftar chat milik seseorang
-    __tablename__ = "chat_pins"
-    player_id = Column(String(12), primary_key=True)
-    chat = Column(String(14), primary_key=True)
-
-
-class RoomSetting(Base):  # pengaturan grup: mode lambat (detik) dan pesan sambutan
-    __tablename__ = "room_settings"
-    room_id = Column(Integer, primary_key=True)
-    slow = Column(Integer, default=0)
-    welcome = Column(String(300), default="")
-
-
-class RoomLog(Base):  # catatan tindakan admin di grup
-    __tablename__ = "room_logs"
+class AuditLog(Base):  # catatan tindakan admin
+    __tablename__ = "audit_log"
     id = Column(Integer, primary_key=True)
-    room_id = Column(Integer, nullable=False, index=True)
     actor = Column(String(12), nullable=False)
-    action = Column(String(24), nullable=False)
+    action = Column(String(30), nullable=False)
+    target = Column(String(40), default="")
     detail = Column(String(200), default="")
-    created_at = Column(DateTime, server_default=func.now())
+    ts = Column(DateTime, index=True)
 
 
-class Poll(Base):  # polling; pesannya berisi "[poll:<id>]"
-    __tablename__ = "polls"
-    id = Column(Integer, primary_key=True)
-    sender = Column(String(12), nullable=False)
-    to_id = Column(String(12), nullable=False)
-    question = Column(String(200), nullable=False)
-    options = Column(Text, nullable=False)  # JSON daftar teks pilihan
-    created_at = Column(DateTime, server_default=func.now())
-
-
-class PollVote(Base):
-    __tablename__ = "poll_votes"
-    poll_id = Column(Integer, primary_key=True)
+class Geo(Base):  # negara perkiraan dari alamat IP (bukan lokasi tepat) + petunjuk VPN
+    __tablename__ = "geo"
     player_id = Column(String(12), primary_key=True)
-    option = Column(Integer, nullable=False)
-
-
-class LoginSession(Base):  # satu baris per login (perangkat); token membawa id-nya sehingga bisa dicabut satu per satu
-    __tablename__ = "login_sessions"
-    sid = Column(String(16), primary_key=True)
-    player_id = Column(String(12), nullable=False, index=True)
-    device = Column(String(80), default="")
-    uahash = Column(String(16), default="")
-    ip = Column(String(45), default="")
-    created_at = Column(DateTime, server_default=func.now())
-    last_seen = Column(DateTime, nullable=True)
-    revoked = Column(Boolean, default=False)
-
-
-class LogoutAll(Base):  # semua token yang diterbitkan sebelum waktu ini tidak berlaku lagi
-    __tablename__ = "logout_all"
-    player_id = Column(String(12), primary_key=True)
-    at = Column(DateTime)
-
-
-class TotpKey(Base):  # autentikasi dua langkah (TOTP)
-    __tablename__ = "totp_keys"
-    player_id = Column(String(12), primary_key=True)
-    secret = Column(String(40), nullable=False)
-    enabled = Column(Boolean, default=False)
-
-
-class UserSanction(Base):  # peringatan dan bisu dari staf
-    __tablename__ = "user_sanctions"
-    player_id = Column(String(12), primary_key=True)
-    warns = Column(Integer, default=0)
-    mute_until = Column(DateTime, nullable=True)
-    reason = Column(String(200), default="")
-
-
-class RoomBadge(Base):  # centang grup/saluran: "blue" (resmi) atau "yellow" (pilihan), diberi owner/moderator
-    __tablename__ = "room_badges"
-    room_id = Column(Integer, primary_key=True)
-    color = Column(String(8), default="blue")
+    country = Column(String(2), default="")
+    tz = Column(String(40), default="")
+    vpn = Column(Boolean, default=False)
+    show_flag = Column(Boolean, default=True)
+    updated_at = Column(DateTime)
