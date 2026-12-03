@@ -1425,11 +1425,13 @@ async function initDashboard() {
   $("#legalbtn").onclick = () => window.open("terms.html", "_blank", "noopener");
   /* ----- tema tampilan: 5 pilihan siap pakai + custom (tersimpan per perangkat) ----- */
   const THEMES = [
-    { id: "violet", name: "Kuning Klasik", c1: "#FFD93D", c2: "#FF4757", bg: "#FFF6DC" },
-    { id: "teal", name: "Midnight Teal", c1: "#10b981", c2: "#22d3ee", bg: "#07201c" },
-    { id: "ember", name: "Sunset Ember", c1: "#f97316", c2: "#fbbf24", bg: "#1a0f08" },
-    { id: "rose", name: "Rose Noir", c1: "#ec4899", c2: "#c084fc", bg: "#160a18" },
-    { id: "light", name: "Arctic Light", c1: "#3b82f6", c2: "#0891b2", bg: "#f3f5fb" },
+    { id: "violet", name: "Klasik", c1: "#FFD93D", c2: "#FF4757", bg: "#FFF6DC" },
+    { id: "neon", name: "Neon Nova (Ungu)", c1: "#b026ff", c2: "#00e5ff", bg: "#0a0612" },
+    { id: "forest", name: "Hutan", c1: "#2ED573", c2: "#2f9e8f", bg: "#0d1f14" },
+    { id: "redwhite", name: "Merah Putih", c1: "#E53935", c2: "#8c1c1c", bg: "#ffffff" },
+    { id: "mono", name: "Hitam Putih", c1: "#e5e5e5", c2: "#111111", bg: "#ffffff" },
+    { id: "cartoon", name: "Kartun", c1: "#FFC93C", c2: "#00AEEF", bg: "#E8F9FF" },
+    { id: "wa", name: "Simple (ala WA)", c1: "#128C7E", c2: "#34B7F1", bg: "#ECE5DD" },
   ];
   function hex2hsl(hex) {
     const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
@@ -1455,7 +1457,7 @@ async function initDashboard() {
       localStorage.removeItem("nova_theme_acc"); localStorage.removeItem("nova_theme_acc2");
     }
     localStorage.setItem("nova_theme", id === "violet" ? "" : id);
-    $("#thmsub").textContent = id === "custom" ? "Custom" : (THEMES.find((x) => x.id === id) || {}).name || "Kuning Klasik";
+    $("#thmsub").textContent = id === "custom" ? "Custom" : (THEMES.find((x) => x.id === id) || {}).name || "Klasik";
   }
   function openThemePicker() {
     const cur = localStorage.getItem("nova_theme") || "violet";
@@ -1496,7 +1498,7 @@ async function initDashboard() {
     ok.focus();
   }
   $("#thmbtn").onclick = openThemePicker;
-  (() => { const id = localStorage.getItem("nova_theme") || "violet"; $("#thmsub").textContent = id === "custom" ? "Custom" : (THEMES.find((x) => x.id === id) || {}).name || "Kuning Klasik"; })();
+  (() => { const id = localStorage.getItem("nova_theme") || "violet"; $("#thmsub").textContent = id === "custom" ? "Custom" : (THEMES.find((x) => x.id === id) || {}).name || "Klasik"; })();
   $("#verifybtn").onclick = async () => { try { await api("/email/resend", { method: "POST" }); toast("Tautan verifikasi dikirim. Cek kotak masuk dan folder spam."); } catch (e) { toast(e.message); } };
   $("#delbtn").onclick = async () => {
     const r = await dialog({ title: "Hapus akun?", desc: "Akun, pesan, kontak, story, foto dan video, serta grup dan saluran milikmu dihapus permanen. Tidak bisa dibatalkan.", fields: [{ name: "pw", label: "Masukkan password untuk konfirmasi", type: "password", auto: "current-password", required: true }], ok: "Hapus permanen" });
