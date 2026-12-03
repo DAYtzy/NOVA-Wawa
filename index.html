@@ -11,21 +11,45 @@
 </head>
 <body data-page="landing">
 <canvas id="grid-bg" aria-hidden="true"></canvas>
+<nav class="lnav">
+  <div class="lnav-inner">
+    <span class="lnav-brand"><img src="logo.png" alt="" class="lnav-logo" aria-hidden="true">NOVA WAWA</span>
+    <div class="lnav-btns">
+      <a href="login.html" class="lnav-link">Masuk</a>
+      <a href="login.html#register" class="lnav-cta">Daftar</a>
+    </div>
+  </div>
+</nav>
 <main class="lhero">
   <div class="linner">
-    <img src="logo.png" alt="" class="llogo" aria-hidden="true">
+    <span class="lbadge"><i class="ldot"></i>#NovaWawa Chat</span>
     <h1 class="ltitle" aria-label="Selamat Datang di Website Nova Wawa"></h1>
     <p class="ldesc">Platform chat, telpon, dan video call gratis.<br>Dapat ID unik — simpan ID teman, langsung terhubung.</p>
     <div class="lbtns">
-      <a href="login.html" class="lbtn primary" id="enter">MASUK / LOGIN</a>
+      <a href="login.html" class="lbtn primary" id="enter">MASUK / LOGIN<span class="larrow">→</span></a>
       <a href="about.html" class="lbtn ghost">TENTANG NOVA</a>
     </div>
-    <div class="lfeats">
-      <div class="lfeat"><span class="lfi">🔒</span><span>Aman</span></div>
-      <div class="lfeat"><span class="lfi">💬</span><span>Chat dengan temen</span></div>
-      <div class="lfeat"><span class="lfi">🪪</span><span>Menggunakan ID</span></div>
-      <div class="lfeat"><span class="lfi">👥</span><span>Banyak pengguna</span></div>
+    <p class="ltrust">
+      <span><span class="lfi">🔒</span>Aman</span>
+      <span><span class="lfi">💬</span>Chat dengan temen</span>
+      <span><span class="lfi">🪪</span>Menggunakan ID</span>
+      <span><span class="lfi">👥</span>Banyak pengguna</span>
+    </p>
+
+    <div class="lhcard">
+      <div class="lhcard-head"><span class="ldot ldot-lg"></span><b>AKTIVITAS NOVA</b><span class="ltag">Online</span></div>
+      <div class="lhcard-grid">
+        <div class="lhcard-stat"><span class="lfi">💬</span><b>Chat</b><small>Real-time</small></div>
+        <div class="lhcard-stat"><span class="lfi">📞</span><b>Telpon</b><small>Suara & Video</small></div>
+        <div class="lhcard-stat"><span class="lfi">🧵</span><b>Grup</b><small>&amp; Saluran</small></div>
+      </div>
+      <div class="lhcard-log">
+        <div class="lrow"><span class="ldot"></span>Server beroperasi normal<span class="ltime">Baru saja</span></div>
+        <div class="lrow"><span class="ldot ldot-b"></span>Login pengguna baru<span class="ltime">Baru saja</span></div>
+        <div class="lrow"><span class="ldot"></span>Pesan terkirim ke grup<span class="ltime">Baru saja</span></div>
+      </div>
     </div>
+
     <p class="legal-links"><a href="terms.html">Syarat</a> · <a href="privacy.html">Privasi</a></p>
   </div>
 </main>
