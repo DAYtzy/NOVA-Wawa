@@ -2011,7 +2011,7 @@ function startGridCanvas() {
     const speed = reduced ? 0 : t * 0.3;
     const vp = H * 0.58;  // titik lenyap perspektif
     const cols = 10, rows = 14;
-    ctx.strokeStyle = "rgba(120,60,220,0.22)"; ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(17,17,17,0.14)"; ctx.lineWidth = 1;
     // garis horizontal (menjauh ke atas)
     for (let r = 0; r <= rows; r++) {
       const prog = (r / rows + speed * 0.004) % 1;
