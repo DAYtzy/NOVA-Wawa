@@ -248,6 +248,19 @@ class Disappear(Base):  # pengaturan pesan hilang otomatis per percakapan
     secs = Column(Integer, default=0)
 
 
+class MsgEdit(Base):  # keberadaan baris = pesan ini pernah diedit (tabel baru, bukan ALTER ke msg_meta)
+    __tablename__ = "msg_edit"
+    msg_id = Column(Integer, primary_key=True)
+
+
+class ChatPin(Base):  # satu pesan yang disematkan per percakapan (key sama seperti tabel Disappear)
+    __tablename__ = "chat_pin"
+    key = Column(String(40), primary_key=True)
+    msg_id = Column(Integer, nullable=False)
+    by = Column(String(12), nullable=False)
+    at = Column(DateTime)
+
+
 class Role(Base):  # peran moderator
     __tablename__ = "roles"
     player_id = Column(String(12), primary_key=True)

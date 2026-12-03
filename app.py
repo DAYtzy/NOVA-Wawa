@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 import mailer, push
 from tzmap import TZ_CC
 from security import apply_headers, pw_problem, enc, dec, crypto_status, safe_data_url
-from database import Session, User, Contact, Message, Profile, ProfileExt, Sticker, AppSetting, UserFlag, Media, Block, RateHit, PwChange, EmailOk, PrivPref, Report, PushSub, MsgMeta, Reaction, Typing, RoomExt, ChatPref, Disappear, Role, AuditLog, Geo, Story, Room, RoomMember, Call, init_db
+from database import Session, User, Contact, Message, Profile, ProfileExt, Sticker, AppSetting, UserFlag, Media, Block, RateHit, PwChange, EmailOk, PrivPref, Report, PushSub, MsgMeta, Reaction, Typing, RoomExt, ChatPref, Disappear, Role, AuditLog, Geo, Story, Room, RoomMember, Call, MsgEdit, ChatPin, init_db
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__)
@@ -517,16 +517,21 @@ def rx_counts(db, mid):
     return out
 
 
+DEL = "[del]"  # harus sama persis dengan konstanta DEL di script.js
+
+
 def decorate(db, rows, me_id):
-    """Pesan untuk klien: ditambah balasan (re), tanda dihapus (del), reaksi (rx), dan waktu hilang (exp)."""
+    """Pesan untuk klien: bentuknya harus cocok persis dengan yang dibaca addMsg() di script.js
+    (reply:{id,sender,body}|{id,gone:true}, reactions:{emoji:[player_id,...]}, edited:bool, body==='[del]' kalau dihapus)."""
     out = [m.public() for m in rows]
     ids = [m.id for m in rows if m.kind == "text"]
     if not ids:
         return out
     meta = {x.msg_id: x for x in db.query(MsgMeta).filter(MsgMeta.msg_id.in_(ids))}
+    edited = {x.msg_id for x in db.query(MsgEdit).filter(MsgEdit.msg_id.in_(ids))}
     rx = {}
     for r in db.query(Reaction).filter(Reaction.msg_id.in_(ids)):
-        rx.setdefault(r.msg_id, []).append(r)
+        rx.setdefault(r.msg_id, {}).setdefault(r.emoji, []).append(r.player_id)
     qids = [x.reply_to for x in meta.values() if x.reply_to]
     quoted = {q.id: q for q in db.query(Message).filter(Message.id.in_(qids))} if qids else {}
     qdel = {x.msg_id for x in db.query(MsgMeta).filter(MsgMeta.msg_id.in_(qids), MsgMeta.deleted.is_(True))} if qids else set()
@@ -534,24 +539,28 @@ def decorate(db, rows, me_id):
         mt = meta.get(d["id"])
         if mt:
             if mt.deleted:
-                d["body"], d["del"] = "", True
+                d["body"] = DEL
             if mt.expires_at:
                 d["exp"] = mt.expires_at.isoformat() + "Z"
             if mt.reply_to:
                 q = quoted.get(mt.reply_to)
-                d["re"] = {"id": mt.reply_to, "sender": q.sender if q else "", "body": ("" if (not q or q.id in qdel) else preview(dec(q.body))), "del": (not q) or q.id in qdel}
-        rs = rx.get(d["id"])
-        if rs:
-            counts = {}
-            for r in rs:
-                counts[r.emoji] = counts.get(r.emoji, 0) + 1
-            d["rx"] = {"counts": counts, "mine": next((r.emoji for r in rs if r.player_id == me_id), None)}
+                if not q or q.id in qdel:
+                    d["reply"] = {"id": mt.reply_to, "gone": True}
+                else:
+                    d["reply"] = {"id": mt.reply_to, "sender": q.sender, "body": preview(dec(q.body))}
+        if d["id"] in edited:
+            d["edited"] = True
+        if d["id"] in rx:
+            d["reactions"] = rx[d["id"]]
     return out
 
 
-def ctl(db, sender, to, payload):
-    """Peristiwa kontrol (hapus pesan, reaksi, ...) yang disampaikan lewat poll, tidak tampil sebagai pesan."""
-    db.add(Message(sender=sender, to_id=to, kind="ctl", body=json.dumps(payload, separators=(",", ":"), ensure_ascii=False)))
+def ctl(db, sender, to, sig_type, data):
+    """Peristiwa kontrol (hapus/edit/reaksi pesan, sematan, mengetik, ...) lewat jalur sinyal yang sama
+    dengan panggilan suara/video. Harus kind='sig' - script.js hanya memproses kind='sig' lewat signal();
+    kind lain akan salah dianggap pesan teks biasa dan muncul sebagai gelembung chat."""
+    payload = json.dumps({"type": sig_type, "data": data}, separators=(",", ":"), ensure_ascii=False)
+    db.add(Message(sender=sender, to_id=to, kind="sig", body=payload))
 
 
 def in_conv(db, pid, m):
@@ -1467,7 +1476,7 @@ def msg_delete(db, u, mid):
     db.add(mt)
     m.body = ""
     db.query(Reaction).filter(Reaction.msg_id == mid).delete(synchronize_session=False)
-    ctl(db, u.player_id, m.to_id, {"t": "del", "id": mid})
+    ctl(db, u.player_id, m.to_id, "del", {"id": mid})
     db.commit()
     return jsonify(ok=True)
 
@@ -1497,9 +1506,50 @@ def msg_react(db, u, mid):
     db.flush()
     counts = rx_counts(db, mid)
     peer = m.to_id if (m.to_id.startswith("R-") or m.sender == u.player_id) else m.sender
-    ctl(db, u.player_id, peer, {"t": "rx", "id": mid, "counts": counts, "by": u.player_id, "emoji": now})
+    ctl(db, u.player_id, peer, "react", {"id": mid, "emoji": now})
     db.commit()
-    return jsonify(counts=counts, mine=now)
+    return jsonify(counts=counts, mine=now, emoji=now)
+
+
+@app.post("/api/messages/<int:mid>/edit")
+@authed
+def msg_edit(db, u, mid):
+    body = ((request.get_json(silent=True) or {}).get("body") or "").strip()[:4000]
+    if not body:
+        return jsonify(error="Pesan tidak boleh kosong."), 400
+    m = db.get(Message, mid)
+    if not m or m.kind != "text" or m.sender != u.player_id:
+        return jsonify(error="Pesan tidak ditemukan."), 404
+    mt = db.get(MsgMeta, mid)
+    if mt and mt.deleted:
+        return jsonify(error="Pesan sudah dihapus."), 400
+    if datetime.utcnow() - m.created_at > timedelta(minutes=15):
+        return jsonify(error="Pesan lebih dari 15 menit tidak bisa diedit."), 400
+    cur = dec(m.body)
+    if MED_RE.match(cur) or STK_RE.match(cur) or cur.startswith("[vn:") or cur.startswith("[poll:"):
+        return jsonify(error="Media, stiker, atau pesan suara tidak bisa diedit."), 400
+    m.body = enc(body)
+    if not db.get(MsgEdit, mid):
+        db.add(MsgEdit(msg_id=mid))
+    ctl(db, u.player_id, m.to_id, "edit", {"id": mid, "body": body})
+    db.commit()
+    return jsonify(ok=True, body=body)
+
+
+@app.post("/api/voice")
+@authed
+def voice_new(db, u):
+    if not rl(db, "med:" + u.player_id, 20, 600):
+        return jsonify(error="Terlalu banyak unggahan. Tunggu sebentar."), 429
+    d = request.get_json(silent=True) or {}
+    data = d.get("data") or ""
+    if len(data) > 500000 or not AUD_DATA.match(data):
+        return jsonify(error="Pesan suara terlalu panjang atau formatnya tidak didukung."), 400
+    mid = secrets.token_hex(12)
+    db.add(Media(id=mid, owner=u.player_id, kind="audio", provider="db", ref="", caption="",
+                 once=False, data=data, dur=n0(d.get("dur")), ready=True))
+    db.commit()
+    return jsonify(id=mid)
 
 
 @app.post("/api/typing")
@@ -1515,17 +1565,18 @@ def typing_set(db, u):
     return jsonify(ok=True)
 
 
-@app.get("/api/pins")
+@app.get("/api/chatpins")
 @authed
-def pins_get(db, u):
+def chatpins_get(db, u):
+    """Chat yang disematkan pengguna ini sendiri di atas daftar chat (maks 3), punya script.js sebagai #chatpins."""
     return jsonify(pins=[x.key for x in db.query(ChatPref).filter_by(owner=u.player_id)])
 
 
-@app.post("/api/pins")
+@app.post("/api/chatpins")
 @authed
-def pins_set(db, u):
+def chatpins_set(db, u):
     d = request.get_json(silent=True) or {}
-    key = str(d.get("key") or "").strip().upper()[:16]
+    key = str(d.get("chat") or "").strip().upper()[:16]
     cur = db.get(ChatPref, (u.player_id, key))
     if d.get("value") and not cur:
         if db.query(func.count(ChatPref.key)).filter(ChatPref.owner == u.player_id).scalar() >= 3:
@@ -1533,6 +1584,66 @@ def pins_set(db, u):
         db.add(ChatPref(owner=u.player_id, key=key))
     elif not d.get("value") and cur:
         db.delete(cur)
+    db.commit()
+    return jsonify(ok=True)
+
+
+@app.get("/api/pins")
+@authed
+def pins_get(db, u):
+    """Satu pesan yang disematkan di atas sebuah chat/grup/saluran (beda dari /api/chatpins).
+    Aman tanpa pengecekan keanggotaan tambahan: key selalu memuat player_id pemanggil sendiri,
+    jadi hanya menyingkap sematan dari percakapan yang memang melibatkan dia."""
+    chat = (request.args.get("chat") or "").strip().upper()
+    if not chat:
+        return jsonify(pin=None)
+    row = db.get(ChatPin, disappear_key(u.player_id, chat))
+    if not row:
+        return jsonify(pin=None)
+    m = db.get(Message, row.msg_id)
+    mt = m and db.get(MsgMeta, m.id)
+    if not m or m.kind != "text" or (mt and mt.deleted):
+        return jsonify(pin=None)
+    return jsonify(pin={"id": m.id, "sender": m.sender, "body": preview(dec(m.body))})
+
+
+@app.post("/api/pins")
+@authed
+def pins_set(db, u):
+    d = request.get_json(silent=True) or {}
+    chat = str(d.get("chat") or "").strip().upper()[:16]
+    key = disappear_key(u.player_id, chat)
+    room_owner = False
+    if chat.startswith("R-") and chat[2:].isdigit():
+        r = db.get(Room, int(chat[2:]))
+        if not r or not db.query(RoomMember.id).filter_by(room_id=r.id, player_id=u.player_id).first():
+            return jsonify(error="Tidak ditemukan."), 404
+        room_owner = r.owner == u.player_id
+    elif not chat or chat == OFFICIAL or not db.query(User.id).filter_by(player_id=chat).first():
+        return jsonify(error="Tidak ditemukan."), 404
+    mid = d.get("message_id")
+    cur = db.get(ChatPin, key)
+    if mid is None:
+        if cur:
+            if chat.startswith("R-") and not room_owner:
+                return jsonify(error="Hanya pemilik saluran/grup yang bisa melepas sematan."), 403
+            db.delete(cur)
+    else:
+        if not str(mid).lstrip("-").isdigit():
+            return jsonify(error="Pesan tidak valid."), 400
+        mid = int(mid)
+        m = db.get(Message, mid)
+        same = m and m.kind == "text" and (m.to_id == chat if chat.startswith("R-") else
+               ((m.sender == u.player_id and m.to_id == chat) or (m.sender == chat and m.to_id == u.player_id)))
+        if not same:
+            return jsonify(error="Pesan tidak ditemukan."), 404
+        if chat.startswith("R-") and not room_owner:
+            return jsonify(error="Hanya pemilik saluran/grup yang bisa menyematkan pesan."), 403
+        if cur:
+            cur.msg_id, cur.by, cur.at = mid, u.player_id, datetime.utcnow()
+        else:
+            db.add(ChatPin(key=key, msg_id=mid, by=u.player_id, at=datetime.utcnow()))
+    ctl(db, u.player_id, chat, "pin", {})
     db.commit()
     return jsonify(ok=True)
 
@@ -1556,7 +1667,7 @@ def disappear_set(db, u):
     row = db.get(Disappear, conv) or Disappear(key=conv)
     row.secs = secs
     db.add(row)
-    ctl(db, u.player_id, notify_to, {"t": "dis", "key": key if key.startswith("R-") else u.player_id, "secs": secs})
+    ctl(db, u.player_id, notify_to, "dis", {"key": key if key.startswith("R-") else u.player_id, "secs": secs})
     db.commit()
     return jsonify(ok=True, secs=secs)
 

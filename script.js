@@ -1424,10 +1424,10 @@ async function initDashboard() {
   $("#legalbtn").onclick = () => window.open("terms.html", "_blank", "noopener");
   /* ----- tema tampilan: 5 pilihan siap pakai + custom (tersimpan per perangkat) ----- */
   const THEMES = [
-    { id: "violet", name: "Ungu Nova", c1: "#8b5cf6", c2: "#22d3ee", bg: "#0a0a12" },
-    { id: "teal", name: "Midnight Teal", c1: "#10b981", c2: "#2dd4bf", bg: "#071414" },
-    { id: "ember", name: "Sunset Ember", c1: "#f97316", c2: "#fb7185", bg: "#140b08" },
-    { id: "rose", name: "Rose Noir", c1: "#ec4899", c2: "#c084fc", bg: "#120a14" },
+    { id: "violet", name: "Kuning Klasik", c1: "#FFD93D", c2: "#FF4757", bg: "#FFF6DC" },
+    { id: "teal", name: "Midnight Teal", c1: "#10b981", c2: "#22d3ee", bg: "#07201c" },
+    { id: "ember", name: "Sunset Ember", c1: "#f97316", c2: "#fbbf24", bg: "#1a0f08" },
+    { id: "rose", name: "Rose Noir", c1: "#ec4899", c2: "#c084fc", bg: "#160a18" },
     { id: "light", name: "Arctic Light", c1: "#3b82f6", c2: "#0891b2", bg: "#f3f5fb" },
   ];
   function hex2hsl(hex) {
@@ -1454,7 +1454,7 @@ async function initDashboard() {
       localStorage.removeItem("nova_theme_acc"); localStorage.removeItem("nova_theme_acc2");
     }
     localStorage.setItem("nova_theme", id === "violet" ? "" : id);
-    $("#thmsub").textContent = id === "custom" ? "Custom" : (THEMES.find((x) => x.id === id) || {}).name || "Ungu Nova";
+    $("#thmsub").textContent = id === "custom" ? "Custom" : (THEMES.find((x) => x.id === id) || {}).name || "Kuning Klasik";
   }
   function openThemePicker() {
     const cur = localStorage.getItem("nova_theme") || "violet";
@@ -1495,7 +1495,7 @@ async function initDashboard() {
     ok.focus();
   }
   $("#thmbtn").onclick = openThemePicker;
-  (() => { const id = localStorage.getItem("nova_theme") || "violet"; $("#thmsub").textContent = id === "custom" ? "Custom" : (THEMES.find((x) => x.id === id) || {}).name || "Ungu Nova"; })();
+  (() => { const id = localStorage.getItem("nova_theme") || "violet"; $("#thmsub").textContent = id === "custom" ? "Custom" : (THEMES.find((x) => x.id === id) || {}).name || "Kuning Klasik"; })();
   $("#verifybtn").onclick = async () => { try { await api("/email/resend", { method: "POST" }); toast("Tautan verifikasi dikirim. Cek kotak masuk dan folder spam."); } catch (e) { toast(e.message); } };
   $("#delbtn").onclick = async () => {
     const r = await dialog({ title: "Hapus akun?", desc: "Akun, pesan, kontak, story, foto dan video, serta grup dan saluran milikmu dihapus permanen. Tidak bisa dibatalkan.", fields: [{ name: "pw", label: "Masukkan password untuk konfirmasi", type: "password", auto: "current-password", required: true }], ok: "Hapus permanen" });

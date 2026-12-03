@@ -46,6 +46,7 @@
 <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
 <symbol id="i-news" viewBox="0 0 24 24"><path d="M3 5c3-1 6-1 9 1v14c-3-2-6-2-9-1zM12 6c3-2 6-2 9-1v14c-3-1-6-1-9 1"/></symbol>
 <symbol id="i-chnew" viewBox="0 0 24 24"><path d="M3 10v4h3l7 4V6L6 10z"/><path d="M18 8v6M15 11h6"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 2l3 3-1.5 5.5L18 14l-6 1-1 7-1-7-6-1 4.5-3.5L7 5z"/></symbol>
 </defs></svg>
 
 <header class="top" id="top">
@@ -100,7 +101,9 @@
     <button id="storybtn" class="card2 setr"><svg class="ic lead"><use href="#i-story"/></svg><span><b>Siapa yang bisa melihat story-ku</b><small id="storysub"></small></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <button id="seenbtn" class="card2 setr"><svg class="ic lead"><use href="#i-clock"/></svg><span><b>Terakhir dilihat dan status online</b><small id="seensub"></small></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <button id="swseen" class="swb" role="switch" aria-checked="true" aria-label="Terakhir dilihat" hidden></button>
-    <button id="admbtn" class="card2 setr" hidden><svg class="ic lead"><use href="#i-lock"/></svg><span><b>Panel Owner</b><small>Kelola pengguna, banner, laporan, dan pengumuman</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
+    <button id="admbtn" class="card2 setr" hidden><svg class="ic lead"><use href="#i-lock"/></svg><span><b id="admtitle">Panel Owner</b><small id="admsub">Kelola pengguna, banner, laporan, dan pengumuman</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
+    <p class="lab">TAMPILAN</p>
+    <button id="thmbtn" class="card2 setr"><svg class="ic lead"><use href="#i-globe"/></svg><span><b>Tema tampilan</b><small id="thmsub">Kuning Klasik</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <p class="lab">AKUN</p>
     <button id="pphoto" class="card2 setr"><svg class="ic lead"><use href="#i-camera"/></svg><span><b>Ganti foto profil</b></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <button id="pdel" class="card2 setr"><svg class="ic lead"><use href="#i-trash"/></svg><span><b>Hapus foto profil</b></span><svg class="ic"><use href="#i-chev"/></svg></button>
@@ -109,15 +112,30 @@
     <button id="pushbtn" class="card2 setr"><svg class="ic lead"><use href="#i-channel"/></svg><span><b>Notifikasi</b><small id="pushsub">Memeriksa...</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <button id="verifybtn" class="card2 setr" hidden><svg class="ic lead"><use href="#i-check"/></svg><span><b>Verifikasi email</b><small>Kirim tautan verifikasi ke emailmu</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <button id="pwbtn" class="card2 setr"><svg class="ic lead"><use href="#i-lock"/></svg><span><b>Ubah password</b><small>Ganti password-mu kapan saja</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
+    <button id="secbtn" class="card2 setr"><svg class="ic lead"><use href="#i-fp"/></svg><span><b>Keamanan akun</b><small>Verifikasi 2 langkah dan perangkat masuk</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <button id="blkbtn" class="card2 setr"><svg class="ic lead"><use href="#i-x"/></svg><span><b>Pengguna diblokir</b><small>Lihat dan buka blokir</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <button id="legalbtn" class="card2 setr"><svg class="ic lead"><use href="#i-copy"/></svg><span><b>Syarat dan Privasi</b><small>Baca aturan dan kebijakan data</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <button id="delbtn" class="card2 setr out"><svg class="ic lead"><use href="#i-trash"/></svg><span><b>Hapus akun</b><small>Hapus permanen akun dan semua datamu</small></span></button>
     <button id="logout" class="card2 setr out"><svg class="ic lead"><use href="#i-logout"/></svg><span><b>Logout</b></span></button>
   </section>
   <section id="admin" hidden>
-    <p class="hint l">Kamu masuk sebagai owner. Semua tindakan di sini dicek ulang oleh server.</p>
+    <p class="hint l" id="aintro">Kamu masuk sebagai owner. Semua tindakan di sini dicek ulang oleh server.</p>
     <h2 class="sec own-only">Negara pengguna</h2>
     <div id="ageo" class="card2 col own-only"></div>
+    <h2 class="sec own-only">Mode perawatan</h2>
+    <div class="card2 col own-only">
+      <p id="amstate" class="hint"></p>
+      <input id="amtext" maxlength="200" placeholder="Pesan untuk pengguna (opsional)" aria-label="Teks mode perawatan">
+      <div class="arow"><button id="amon" class="btn ghost">Aktifkan</button><button id="amoff" class="btn ghost">Matikan</button></div>
+    </div>
+    <h2 class="sec own-only">Aktivitas</h2>
+    <div class="card2 col own-only">
+      <small class="hint">24 jam terakhir</small><div id="achart" class="abars"></div>
+      <small class="hint">7 hari terakhir</small><div id="achart2" class="abars"></div>
+    </div>
+    <h2 class="sec own-only">Kesehatan server</h2>
+    <ul id="ahealth" class="list own-only"></ul>
+    <div class="arow own-only"><button id="ahrefresh" class="btn ghost">Muat ulang</button></div>
     <h2 class="sec own-only">Keamanan</h2>
     <ul id="asec" class="list own-only"></ul>
     <h2 class="sec">Laporan pengguna</h2>
@@ -132,6 +150,7 @@
     <div class="sbox big"><svg class="ic"><use href="#i-search"/></svg><input id="ausearch" placeholder="Cari nama atau ID..." aria-label="Cari pengguna"></div>
     <ul id="ausers" class="list"></ul>
     <h2 class="sec">Grup dan saluran</h2>
+    <div class="sbox big"><svg class="ic"><use href="#i-search"/></svg><input id="arsearch" placeholder="Cari grup atau saluran..." aria-label="Cari grup atau saluran"></div>
     <ul id="arooms" class="list"></ul>
     <h2 class="sec own-only">Log audit</h2>
     <ul id="aaudit" class="list own-only"></ul>
@@ -149,11 +168,13 @@
   </div>
   <div id="msgs" class="msgs"></div>
   <div id="tray" class="tray" hidden></div>
+  <div id="replybar" class="replybar" hidden></div>
   <form id="form" class="composer">
     <button type="button" id="plus" class="cb" aria-label="Emoji" title="Emoji"><svg class="ic"><use href="#i-plus"/></svg></button>
     <button type="button" id="attach" class="cb" aria-label="Kirim foto atau video" title="Kirim foto atau video"><svg class="ic"><use href="#i-clip"/></svg></button>
     <input id="text" placeholder="Ketik pesan..." autocomplete="off" aria-label="Pesan">
     <button type="button" id="mic" class="cb" aria-label="Dikte suara" title="Dikte suara"><svg class="ic"><use href="#i-mic"/></svg></button>
+    <button type="button" id="vnrec" class="cb" aria-label="Rekam pesan suara" title="Rekam pesan suara"><svg class="ic"><use href="#i-mic"/></svg></button>
     <button type="submit" id="sendb" class="cb go" aria-label="Kirim" hidden><svg class="ic"><use href="#i-send"/></svg></button>
   </form>
 </section>
@@ -172,6 +193,7 @@
   <div class="fp"><svg class="ic"><use href="#i-fp"/></svg></div><h2>Aplikasi terkunci</h2>
   <p class="hint">Letakkan jari di sensor, atau pakai pola/PIN HP</p>
   <p id="lockerr" class="msg"></p><button id="unlock" class="btn"><svg class="ic"><use href="#i-fp"/></svg>Buka dengan sidik jari</button>
+  <button id="lockout" class="btn ghost"><svg class="ic"><use href="#i-logout"/></svg>Keluar dari akun</button>
 </div>
 <div id="incoming" class="incoming" hidden>
   <div id="iav" class="cav"></div>
