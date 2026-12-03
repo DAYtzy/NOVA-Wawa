@@ -1432,6 +1432,9 @@ async function initDashboard() {
     { id: "mono", name: "Hitam Putih", c1: "#e5e5e5", c2: "#111111", bg: "#ffffff" },
     { id: "cartoon", name: "Kartun", c1: "#FFC93C", c2: "#00AEEF", bg: "#E8F9FF" },
     { id: "wa", name: "Simple (ala WA)", c1: "#128C7E", c2: "#34B7F1", bg: "#ECE5DD" },
+    { id: "immersive", name: "Immersive (Futuristik)", c1: "#22D3EE", c2: "#8b5cf6", bg: "#070b14" },
+    { id: "darkmode", name: "Dark Mode (Elegan)", c1: "#2F80FF", c2: "#60A5FA", bg: "#0b0f17" },
+    { id: "retro", name: "Retro (Vintage)", c1: "#C84B31", c2: "#4a7c7c", bg: "#F4E4C9" },
   ];
   function hex2hsl(hex) {
     const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
