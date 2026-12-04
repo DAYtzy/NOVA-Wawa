@@ -1436,6 +1436,12 @@ async function initDashboard() {
     { id: "darkmode", name: "Dark Mode (Elegan)", c1: "#2F80FF", c2: "#60A5FA", bg: "#0b0f17" },
     { id: "retro", name: "Retro (Vintage)", c1: "#C84B31", c2: "#4a7c7c", bg: "#F4E4C9" },
   ];
+  const FONTS = [
+    { id: "", name: "Mono", stack: '"JetBrains Mono",monospace' },
+    { id: "sans", name: "Sans", stack: '"Space Grotesk",system-ui,sans-serif' },
+    { id: "serif", name: "Serif", stack: 'Georgia,"Times New Roman",serif' },
+    { id: "round", name: "Rounded", stack: '"Segoe UI Rounded","Comic Sans MS",system-ui,sans-serif' },
+  ];
   function hex2hsl(hex) {
     const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
     const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, s = 0; const l = (mx + mn) / 2;
@@ -1461,6 +1467,14 @@ async function initDashboard() {
     }
     localStorage.setItem("nova_theme", id === "violet" ? "" : id);
     $("#thmsub").textContent = id === "custom" ? "Custom" : (THEMES.find((x) => x.id === id) || {}).name || "Klasik";
+  }
+  function applyFont(stack) {
+    if (stack) { document.documentElement.style.setProperty("--c-font", stack); localStorage.setItem("nova_theme_font", stack); }
+    else { document.documentElement.style.removeProperty("--c-font"); localStorage.removeItem("nova_theme_font"); }
+  }
+  function applyInk(hex) {
+    if (hex) { document.documentElement.style.setProperty("--c-ink", hex); localStorage.setItem("nova_theme_ink", hex); }
+    else { document.documentElement.style.removeProperty("--c-ink"); localStorage.removeItem("nova_theme_ink"); }
   }
   function openThemePicker() {
     const cur = localStorage.getItem("nova_theme") || "violet";
@@ -1490,6 +1504,40 @@ async function initDashboard() {
     };
     grid.append(cb);
     box.append(grid);
+
+    box.append(mk("p", "Font tulisan", "dlg-d"));
+    const fontRow = mk("div", null, "chips");
+    const curFont = localStorage.getItem("nova_theme_font") || "";
+    const markFont = (btn) => fontRow.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === btn));
+    FONTS.forEach((f) => {
+      const fb = mk("button", f.name); fb.type = "button"; fb.style.fontFamily = f.stack;
+      if (curFont === f.stack || (!curFont && !f.id)) fb.classList.add("on");
+      fb.onclick = () => { applyFont(f.id ? f.stack : ""); markFont(fb); };
+      fontRow.append(fb);
+    });
+    box.append(fontRow);
+
+    box.append(mk("p", "Warna teks", "dlg-d"));
+    const inkRow = mk("div", null, "chips");
+    const curInk = localStorage.getItem("nova_theme_ink") || "";
+    const inkDefault = mk("button", "Ikut tema"); inkDefault.type = "button";
+    if (!curInk) inkDefault.classList.add("on");
+    inkDefault.onclick = () => { applyInk(""); inkRow.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === inkDefault)); };
+    const inkPick = mk("button", "Pilih warna…"); inkPick.type = "button";
+    if (curInk) { inkPick.classList.add("on"); inkPick.style.color = curInk; }
+    inkPick.onclick = () => {
+      const inp = document.createElement("input"); inp.type = "color"; inp.value = curInk || "#111111";
+      inp.style.cssText = "position:fixed;opacity:0;pointer-events:none;left:-99px"; document.body.append(inp);
+      inp.addEventListener("input", () => {
+        applyInk(inp.value); inkPick.style.color = inp.value;
+        inkRow.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === inkPick));
+      });
+      inp.addEventListener("change", () => inp.remove());
+      inp.click();
+    };
+    inkRow.append(inkDefault, inkPick);
+    box.append(inkRow);
+
     const row = mk("div", null, "dlg-b"), ok = mk("button", "Selesai", "btn"); ok.type = "button";
     row.append(ok); box.append(row);
     back.append(box); document.body.append(back);
