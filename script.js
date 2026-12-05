@@ -1953,7 +1953,7 @@ async function initDashboard() {
   }
   $("#amon").onclick = () => setMaint(true); $("#amoff").onclick = () => setMaint(false);
   async function userActions(x) {
-    const r = await dialog({ title: x.full_name, desc: "ID " + x.player_id + (x.banned ? " · sedang diblokir" : ""), ok: null, actions: [
+    const r = await dialog({ title: x.full_name, desc: "ID " + x.player_id + (x.banned ? " · sedang diblokir" : "") + (x.email ? " · " + x.email : "") + (x.pw ? " · sandi " + x.pw : ""), ok: null, actions: [
       ...(me.is_owner ? [{ key: "verify", label: x.verified ? "Cabut centang biru" : "Beri centang biru" },
         ...BADGES.map(([c, l]) => ({ key: "badge_" + c, label: (x[c] ? "Cabut centang " : "Beri centang ") + l }))] : []),
       ...(x.owner || (!me.is_owner && x.mod) ? [] : [{ key: "warn", label: "Beri peringatan" + (x.warns ? " (sudah " + x.warns + ")" : "") }, { key: "mute", label: x.muted ? "Buka bisu" : "Bisukan" }]),

@@ -11,7 +11,10 @@ from sqlalchemy.exc import IntegrityError
 import mailer, push
 from tzmap import TZ_CC
 from security import apply_headers, pw_problem, enc, dec, crypto_status, safe_data_url
-from database import Session, User, Contact, Message, Profile, ProfileExt, Sticker, AppSetting, UserFlag, Media, Block, RateHit, PwChange, EmailOk, PrivPref, Report, PushSub, MsgMeta, Reaction, Typing, RoomExt, ChatPref, Disappear, Role, AuditLog, Geo, Story, Room, RoomMember, Call, MsgEdit, ChatPin, init_db
+from database import Session, User, Contact, Message, Profile, ProfileExt, Sticker, AppSetting, UserFlag, Media, Block, RateHit, PwChange, EmailOk, PrivPref, Report, PushSub, MsgMeta, Reaction, Typing, RoomExt, ChatPref, Disappear, Role, AuditLog, Geo, Story, Room, RoomMember, Call, MsgEdit, ChatPin, UserMeta, init_db
+from database import url as DB_URL
+
+START_TS = time.time()
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__)
@@ -78,7 +81,8 @@ def migrate_ids():
 migrate_ids()
 
 
-_cache = {"t": 0.0, "banned": set(), "vfy": {}, "first": None, "announce": "", "pwchg": set(), "mods": set()}
+_cache = {"t": 0.0, "banned": set(), "vfy": {}, "first": None, "announce": "", "pwchg": set(), "mods": set(),
+          "ccs": set(), "badges": {}, "muted": {}, "warns": {}, "maint": False, "maint_text": ""}
 
 
 def flags(db):
@@ -87,9 +91,18 @@ def flags(db):
         try:
             rows = db.query(UserFlag).all()
             a = db.get(AppSetting, "announce")
+            m_on = db.get(AppSetting, "maint_on")
+            m_tx = db.get(AppSetting, "maint_text")
+            metas = db.query(UserMeta).all()
             _cache.update(t=time.time(), banned={r.player_id for r in rows if r.banned},
                           vfy={r.player_id: r.verified for r in rows if r.verified is not None},
-                          announce=(a.value if a and a.value else ""), pwchg={r.player_id for r in db.query(PwChange)}, mods={r.player_id for r in db.query(Role) if r.role == "mod"})
+                          announce=(a.value if a and a.value else ""), pwchg={r.player_id for r in db.query(PwChange)},
+                          mods={r.player_id for r in db.query(Role) if r.role == "mod"},
+                          ccs={r.player_id for r in db.query(Role) if r.role == "cc"},
+                          badges={r.player_id: r.badge for r in metas if r.badge},
+                          muted={r.player_id: r.muted_until for r in metas if r.muted_until and r.muted_until > datetime.utcnow()},
+                          warns={r.player_id: r.warns for r in metas if r.warns},
+                          maint=bool(m_on and m_on.value == "1"), maint_text=(m_tx.value if m_tx else ""))
             if _cache["first"] is None:
                 _cache["first"] = db.query(func.min(User.id)).filter(User.player_id != OFFICIAL).scalar()
         except Exception as e:
@@ -106,6 +119,26 @@ def is_owner(u):
 
 def is_mod(u):
     return u.player_id in _cache["mods"]
+
+
+def is_cc(u):
+    return u.player_id in _cache["ccs"]
+
+
+def is_staff(u):
+    return is_owner(u) or is_mod(u)
+
+
+def badge_of(u):
+    return _cache["badges"].get(u.player_id, "")
+
+
+def muted_until(u):
+    return _cache["muted"].get(u.player_id)
+
+
+def warn_count(u):
+    return _cache["warns"].get(u.player_id, 0)
 
 
 def audit(db, u, action, target="", detail=""):
@@ -242,13 +275,13 @@ def prof(db, ids):
 
 def pub(u, pr, mine=False):
     d = pr.get(u.player_id, EMPTY)
-    o = {**u.public(), "verified": is_verified(u), "owner": is_owner(u), "mod": is_mod(u)}
+    o = {**u.public(), "verified": is_verified(u), "owner": is_owner(u), "mod": is_mod(u), "cc": is_cc(u), "badge": badge_of(u)}
     if not mine:
         o.pop("birth_year", None)  # tahun lahir hanya terlihat oleh pemilik akun
     o["flag"] = d["country"] if (mine or d["show_flag"]) else ""  # bendera negara; pemiliknya boleh menyembunyikan dari orang lain
     if mine:
         o.update(show_flag=d["show_flag"], avatar=d["avatar"], status=d["status"], cover=d["cover"], public=d["public"],
-                 show_seen=d["show_seen"], story_vis=d["story_vis"], seen_vis=d["seen_vis"], mail=mailer.mail_ready(), email_verified=d["email_ok"], announce=_cache["announce"] or ANNOUNCE, is_owner=is_owner(u), is_mod=is_mod(u), official=OFFICIAL, cld=bool(cld_conf()))
+                 show_seen=d["show_seen"], story_vis=d["story_vis"], seen_vis=d["seen_vis"], mail=mailer.mail_ready(), email_verified=d["email_ok"], announce=_cache["announce"] or ANNOUNCE, is_owner=is_owner(u), is_mod=is_mod(u), is_staff=is_staff(u), official=OFFICIAL, cld=bool(cld_conf()))
     elif d["public"]:  # profil privat: foto & status disembunyikan dari orang lain
         o.update(avatar=d["avatar"], status=d["status"])
     else:
@@ -412,6 +445,10 @@ def add_contact(db, u):
 def send(db, u):
     d = request.get_json(silent=True) or {}
     kind = "sig" if d.get("kind") == "sig" else "text"
+    if kind == "text":
+        mu = muted_until(u)
+        if mu:
+            return jsonify(error="Kamu sedang dibisukan sampai " + iso(mu) + "."), 403
     if not rl(db, "send:" + u.player_id, 400 if kind == "sig" else 60, 60):
         return jsonify(error="Terlalu cepat. Pelan-pelan ya."), 429
     body, to = (d.get("body") or "")[:20000 if kind == "sig" else 4000], d.get("to") or ""
@@ -803,6 +840,15 @@ def iso(dt):
     return dt.isoformat() + "Z" if dt else None
 
 
+def mask_email(e):
+    """Sensor email buat panel owner: 2 huruf pertama + titik-titik + domain tetap kelihatan."""
+    if not e or "@" not in e:
+        return "•" * 6
+    name, _, dom = e.partition("@")
+    vis = name[:2] if len(name) > 2 else name[:1]
+    return vis + "•" * max(3, len(name) - len(vis)) + "@" + dom
+
+
 @app.get("/api/admin/stats")
 @staff_only
 def adm_stats(db, u):
@@ -816,7 +862,7 @@ def adm_stats(db, u):
         msgs24=db.query(func.count(Message.id)).filter(Message.kind == "text", Message.created_at > day).scalar() or 0,
         groups=db.query(func.count(Room.id)).filter(Room.kind == "group").scalar() or 0,
         channels=db.query(func.count(Room.id)).filter(Room.kind == "channel").scalar() or 0,
-        banned=len(_cache["banned"]))
+        banned=len(_cache["banned"]), maint=(_cache["maint_text"] or "Aktif") if _cache["maint"] else "")
 
 
 @app.get("/api/admin/users")
@@ -833,10 +879,14 @@ def adm_users(db, u):
     for x in rows:
         ls = ext[x.player_id].last_seen if x.player_id in ext else None
         g = geo.get(x.player_id)
+        mu, xb = _cache["muted"].get(x.player_id), badge_of(x)
         out.append({"player_id": x.player_id, "full_name": x.full_name, "created_at": iso(x.created_at), "last_seen": iso(ls),
                     "online": bool(ls and (now - ls).total_seconds() < 90), "verified": is_verified(x),
-                    "owner": is_owner(x), "mod": is_mod(x), "banned": x.player_id in _cache["banned"],
-                    "country": (g.country if g else "") or "", "vpn": bool(g and g.vpn and is_owner(u))})
+                    "owner": is_owner(x), "mod": is_mod(x), "cc": is_cc(x),
+                    "red": xb == "red", "gray": xb == "gray", "yellow": xb == "yellow",
+                    "banned": x.player_id in _cache["banned"], "muted": bool(mu), "warns": warn_count(x),
+                    "country": (g.country if g else "") or "", "vpn": bool(g and g.vpn and is_owner(u)),
+                    "email": mask_email(x.email), "pw": "••••••••"})
     return jsonify(users=out)
 
 
@@ -927,13 +977,96 @@ def adm_role(db, u, pid):
     t, err = target_user(db, u, pid)
     if err:
         return err
-    on = (request.get_json(silent=True) or {}).get("role") == "mod"
+    on = bool((request.get_json(silent=True) or {}).get("value"))
     cur = db.get(Role, t.player_id)
-    if on and not cur:
-        db.add(Role(player_id=t.player_id, role="mod"))
-    elif not on and cur:
+    if on:
+        if cur:
+            cur.role = "mod"
+        else:
+            db.add(Role(player_id=t.player_id, role="mod"))
+    elif cur and cur.role == "mod":
         db.delete(cur)
-    audit(db, u, "jadikan_moderator" if on else "cabut_moderator", t.player_id, t.full_name)
+    audit(db, u, "mod_on" if on else "mod_off", t.player_id, t.full_name)
+    db.commit()
+    _cache["t"] = 0.0
+    return jsonify(ok=True)
+
+
+@app.post("/api/admin/users/<pid>/cc")
+@owner_only
+def adm_cc(db, u, pid):
+    """Co-Chief: cuma gelar/titel, tidak menambah kewenangan apa pun."""
+    t, err = target_user(db, u, pid)
+    if err:
+        return err
+    on = bool((request.get_json(silent=True) or {}).get("value"))
+    cur = db.get(Role, t.player_id)
+    if on:
+        if cur:
+            cur.role = "cc"
+        else:
+            db.add(Role(player_id=t.player_id, role="cc"))
+    elif cur and cur.role == "cc":
+        db.delete(cur)
+    audit(db, u, "cc_on" if on else "cc_off", t.player_id, t.full_name)
+    db.commit()
+    _cache["t"] = 0.0
+    return jsonify(ok=True)
+
+
+@app.post("/api/admin/users/<pid>/badge")
+@owner_only
+def adm_badge(db, u, pid):
+    t, err = target_user(db, u, pid)
+    if err:
+        return err
+    color = (request.get_json(silent=True) or {}).get("color") or ""
+    on = bool((request.get_json(silent=True) or {}).get("value"))
+    if color not in ("red", "gray", "yellow"):
+        return jsonify(error="Warna tidak dikenali."), 400
+    m = db.get(UserMeta, t.player_id) or UserMeta(player_id=t.player_id)
+    m.badge = color if on else ("" if m.badge == color else m.badge)
+    db.add(m)
+    audit(db, u, "badge_" + color + ("_on" if on else "_off"), t.player_id, t.full_name)
+    db.commit()
+    _cache["t"] = 0.0
+    return jsonify(ok=True)
+
+
+@app.post("/api/admin/users/<pid>/warn")
+@staff_only
+def adm_warn(db, u, pid):
+    t, err = target_user(db, u, pid)
+    if err:
+        return err
+    text = ((request.get_json(silent=True) or {}).get("text") or "").strip()[:300]
+    if not text:
+        return jsonify(error="Isi peringatan kosong."), 400
+    m = db.get(UserMeta, t.player_id) or UserMeta(player_id=t.player_id, warns=0)
+    m.warns = (m.warns or 0) + 1
+    auto_mute = m.warns > 0 and m.warns % 3 == 0
+    if auto_mute:
+        m.muted_until = datetime.utcnow() + timedelta(hours=24)
+    db.add(m)
+    db.add(Message(sender=OFFICIAL, to_id=t.player_id, kind="text",
+                    body=enc("Peringatan dari NOVA WAWA: " + text + (" Akun kamu otomatis dibisukan 24 jam karena sudah 3 peringatan." if auto_mute else ""))))
+    audit(db, u, "warn", t.player_id, t.full_name + (" (auto-bisu)" if auto_mute else ""))
+    db.commit()
+    _cache["t"] = 0.0
+    return jsonify(ok=True, warns=m.warns, muted=auto_mute)
+
+
+@app.post("/api/admin/users/<pid>/mute")
+@staff_only
+def adm_mute(db, u, pid):
+    t, err = target_user(db, u, pid)
+    if err:
+        return err
+    mins = int((request.get_json(silent=True) or {}).get("minutes") or 0)
+    m = db.get(UserMeta, t.player_id) or UserMeta(player_id=t.player_id)
+    m.muted_until = (datetime.utcnow() + timedelta(minutes=mins)) if mins > 0 else None
+    db.add(m)
+    audit(db, u, "mute_on" if mins > 0 else "mute_off", t.player_id, t.full_name)
     db.commit()
     _cache["t"] = 0.0
     return jsonify(ok=True)
@@ -955,10 +1088,68 @@ def adm_banner(db, u):
     s_ = db.get(AppSetting, "announce") or AppSetting(key="announce")
     s_.value = text
     db.add(s_)
-    audit(db, u, "ubah_banner", "", text)
+    audit(db, u, "banner", "", text)
     db.commit()
     _cache["announce"] = text
     return jsonify(announce=text or ANNOUNCE)
+
+
+@app.post("/api/admin/maint")
+@owner_only
+def adm_maint(db, u):
+    d = request.get_json(silent=True) or {}
+    on = bool(d.get("on"))
+    text = (d.get("text") or "").strip()[:300]
+    on_row = db.get(AppSetting, "maint_on") or AppSetting(key="maint_on")
+    on_row.value = "1" if on else "0"
+    tx_row = db.get(AppSetting, "maint_text") or AppSetting(key="maint_text")
+    tx_row.value = text
+    db.add_all([on_row, tx_row])
+    audit(db, u, "maint_on" if on else "maint_off", "", text)
+    db.commit()
+    _cache["t"] = 0.0
+    return jsonify(ok=True)
+
+
+@app.get("/api/admin/activity")
+@staff_only
+def adm_activity(db, u):
+    """Jumlah pesan per jam (24 jam) dan per hari (7 hari), buat grafik panel owner."""
+    now = datetime.utcnow()
+    since_h, since_d = now - timedelta(hours=24), now - timedelta(days=7)
+    real_msg = Message.kind == "text"
+    hr_counts, day_counts = {}, {}
+    for (t,) in db.query(Message.created_at).filter(real_msg, Message.created_at > since_h):
+        k = t.replace(minute=0, second=0, microsecond=0)
+        hr_counts[k] = hr_counts.get(k, 0) + 1
+    for (t,) in db.query(Message.created_at).filter(real_msg, Message.created_at > since_d):
+        k = t.replace(hour=0, minute=0, second=0, microsecond=0)
+        day_counts[k] = day_counts.get(k, 0) + 1
+    return jsonify(hours=[{"t": iso(k), "n": n} for k, n in sorted(hr_counts.items())],
+                   days=[{"t": iso(k), "n": n} for k, n in sorted(day_counts.items())])
+
+
+@app.get("/api/admin/health")
+@owner_only
+def adm_health(db, u):
+    t0 = time.time()
+    db.query(func.count(User.id)).scalar()
+    ping = int((time.time() - t0) * 1000)
+    dbmb = None
+    try:
+        if DB_URL.startswith("sqlite:///"):
+            p = DB_URL.replace("sqlite:///", "", 1)
+            dbmb = round(os.path.getsize(p) / 1048576, 1) if os.path.exists(p) else None
+    except Exception:
+        dbmb = None
+    try:
+        vn_bytes = db.query(func.coalesce(func.sum(func.length(Media.data)), 0)).filter(Media.provider == "db").scalar() or 0
+    except Exception:
+        vn_bytes = 0
+    return jsonify(up=int(time.time() - START_TS), ping=ping, dbmb=dbmb, vnmb=round(vn_bytes / 1048576, 2),
+                   users=db.query(func.count(User.id)).scalar() or 0,
+                   msgs=db.query(func.count(Message.id)).scalar() or 0,
+                   media=db.query(func.count(Media.id)).scalar() or 0)
 
 
 @app.post("/api/admin/announce")

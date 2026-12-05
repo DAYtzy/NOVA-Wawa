@@ -261,10 +261,18 @@ class ChatPin(Base):  # satu pesan yang disematkan per percakapan (key sama sepe
     at = Column(DateTime)
 
 
-class Role(Base):  # peran moderator
+class Role(Base):  # peran moderator ATAU gelar Co-Chief ("mod" / "cc"), satu baris per akun
     __tablename__ = "roles"
     player_id = Column(String(12), primary_key=True)
     role = Column(String(10), default="mod")
+
+
+class UserMeta(Base):  # badge warna, peringatan, dan bisu sementara dari panel owner (tabel baru, bukan ALTER)
+    __tablename__ = "user_meta"
+    player_id = Column(String(12), primary_key=True)
+    badge = Column(String(8), default="")       # "", "red", "gray", "yellow"
+    warns = Column(Integer, default=0)
+    muted_until = Column(DateTime, nullable=True)
 
 
 class AuditLog(Base):  # catatan tindakan admin
