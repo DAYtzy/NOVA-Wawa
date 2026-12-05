@@ -100,6 +100,16 @@ main{max-width:640px;margin:0 auto;padding:1rem 1rem 8rem}
 .dot{background:var(--red);color:#fff;border:1px solid var(--bd);font-style:normal;font-size:.72rem;font-weight:700;padding:0 .4rem}
 .hint{color:var(--mut);text-align:center;padding:.4rem}
 .hint.l{text-align:left;margin:1.2rem 0 .6rem;padding:0}
+/* ----- media+tautan panel (mediaPanel/mgrid): dipakai di tab Media Info Grup/Saluran & overlay mediaList ----- */
+.mpanel{padding:0 1rem 1.5rem;width:100%}
+.mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:.3rem}
+.mgrid button{aspect-ratio:1;padding:0;border:0;background:var(--bd);cursor:pointer;overflow:hidden;border-radius:6px}
+.mgrid img{width:100%;height:100%;object-fit:cover;display:block}
+.mpanel .hint{padding:.6rem 0}
+.mpanel b{display:block;margin:1rem 0 .4rem;font-size:.85rem}
+.llist{display:flex;flex-direction:column;gap:.5rem}
+.llist a{color:var(--w-ink);word-break:break-all;font-size:.8rem;background:#fff;border:1px solid rgba(0,0,0,.14);border-radius:var(--r-sm);padding:.5rem .7rem;box-shadow:0 2px 6px var(--shadow)}
+.mv-body.mlist{display:block;place-items:unset;align-content:unset;padding:1rem 0 2rem;overflow:auto}
 /* pembaruan */
 .sec{margin:.2rem 0 .8rem;font-size:1.5rem}
 .sech{display:flex;align-items:center;justify-content:space-between;margin:1.6rem 0 .4rem}
@@ -392,6 +402,12 @@ textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 .mrow span b{font-size:.85rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mrow .onl{color:#2ED573;font-size:.7rem}
 .mrow .own{align-self:center}
+.mprev{padding:.9rem 1rem;border-top:1px solid var(--bd);border-bottom:1px solid var(--bd);cursor:pointer}
+.mprev-h{display:flex;align-items:center;gap:.4rem;font:700 .85rem var(--font);color:var(--ink);margin-bottom:.5rem}
+.mprev-h span{color:var(--mut);font-weight:400;margin-left:auto}
+.mprev-h .ic{width:1rem;height:1rem;color:var(--mut)}
+.mprev-row{display:flex;gap:.3rem;overflow-x:auto}
+.mprev-row img{width:72px;height:72px;object-fit:cover;border-radius:6px;flex:none;background:var(--bd)}
 .mv-cap{margin:0;padding:.5rem 1rem;max-width:min(520px,100%);text-align:center;background:rgba(17,17,17,.7)}
 .mc-prev{max-width:100%;max-height:48dvh;display:block;border:1px solid var(--bd);background:#000}
 .mc-hint{margin:0;font-size:.75rem;color:var(--mut)}

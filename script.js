@@ -1647,13 +1647,17 @@ async function initDashboard() {
     inp.oninput = run;
     x.onclick = () => { inp.value = ""; run(); bar.remove(); };
   }
-  function mediaPanel() {
-    const items = [], links = [], wrap = mk("div", null, "mpanel");
+  function scanMedia() {
+    const items = [], links = [];
     document.querySelectorAll("#msgs .bub").forEach((d) => {
       const m = d._m; if (!m || !m.body) return;
       const md = medOf(m.body); if (md && !md.once) items.push(md);
       (m.body.match(/https?:\/\/[^\s<>"']+/g) || []).forEach((u) => links.push(u.slice(0, 300)));
     });
+    return { items, links };
+  }
+  function mediaPanel() {
+    const { items, links } = scanMedia(), wrap = mk("div", null, "mpanel");
     const grid = mk("div", null, "mgrid");
     items.forEach((md) => needMeta(md.id, (meta) => {
       if (!meta || !meta.url) return;
@@ -1663,6 +1667,18 @@ async function initDashboard() {
     wrap.append(mk("small", items.length || links.length ? "Dari 200 pesan terakhir" : "Belum ada media atau tautan di pesan yang termuat.", "hint"), grid);
     if (links.length) { const ul = mk("div", null, "llist"); [...new Set(links)].forEach((u) => { const a = mk("a", u); a.href = u; a.target = "_blank"; a.rel = "noopener noreferrer"; ul.append(a); }); wrap.append(mk("b", "Tautan"), ul); }
     return wrap;
+  }
+  function mediaPreviewRow(onMore) {
+    const { items } = scanMedia(); if (!items.length) return null;
+    const wrap = mk("div", null, "mprev"), head = mk("div", null, "mprev-h");
+    head.append(mk("b", "Media dan tautan"), mk("span", String(items.length)), ic("chev"));
+    head.onclick = onMore;
+    const row = mk("div", null, "mprev-row"); row.onclick = onMore;
+    items.slice(0, 8).forEach((md) => needMeta(md.id, (meta) => {
+      if (!meta || !meta.url) return;
+      const im = mk("img"); im.src = meta.thumb || meta.url; im.alt = md.kind === "video" ? "Video" : "Foto"; im.loading = "lazy"; row.append(im);
+    }));
+    wrap.append(head, row); return wrap;
   }
   function mediaList() {
     const prev = document.activeElement, back = mk("div", null, "mv"), bar = mk("div", null, "mv-bar"), x = mk("button", null, "hb"), body = mk("div", null, "mv-body mlist");
@@ -1780,9 +1796,11 @@ async function initDashboard() {
     const mb = qbtn("mic", st.mutes.has(chat) ? "Aktifkan" : "Bisukan", async () => { await toggleMute(chat); mb.lastChild.textContent = st.mutes.has(chat) ? "Aktifkan" : "Bisukan"; });
     if (canEdit) qbtn("userplus", grp ? "Undang" : "Bagikan", () => inviteMenu(r));
     if (grp && canEdit) qbtn("plus", "Tambah", async () => { if (await addMembers(r)) { r = roomOf(chat) || r; hero.querySelector("small").textContent = "Grup · " + r.count + " anggota"; tabs.members(); } });
-    const tabBar = mk("div", null, "rtabs"), pane = mk("div", null, "rpane"), tabs = {}, defs = [["members", "Anggota"], ["media", "Media"], ["set", "Pengaturan"]];
+    const tabBar = mk("div", null, "rtabs"), pane = mk("div", null, "rpane"), tabs = {};
+    const defs = (grp || own ? [["members", "Anggota"]] : []).concat([["media", "Media"], ["set", "Pengaturan"]]);
     const setTab = (k) => { [...tabBar.children].forEach((b) => { const on = b.dataset.k === k; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); }); pane.replaceChildren(); tabs[k](); };
     defs.forEach(([k, label]) => { const b = mk("button", label); b.type = "button"; b.dataset.k = k; b.setAttribute("role", "tab"); b.onclick = () => setTab(k); tabBar.append(b); });
+    const prevRow = mediaPreviewRow(() => setTab("media"));
     tabs.members = async () => {
       pane.replaceChildren(mk("small", "Memuat...", "hint"));
       try {
@@ -1805,7 +1823,7 @@ async function initDashboard() {
           list.append(row);
         });
         const n = members.filter((m) => m.online || m.player_id === me.player_id).length; if (grp) hero.querySelector("small").textContent = "Grup · " + r.count + " anggota · " + n + " online";
-        pane.replaceChildren(list);
+        pane.replaceChildren(members.length ? list : mk("small", r.kind === "channel" ? "Daftar pengikut cuma bisa dilihat pemilik saluran." : "Belum ada anggota.", "hint"));
       } catch (e) { pane.replaceChildren(mk("small", e.message, "hint")); }
     };
     tabs.media = () => pane.replaceChildren(mediaPanel());
@@ -1838,8 +1856,8 @@ async function initDashboard() {
       if (grp || !own) add(grp ? "Keluar dari grup" : "Berhenti mengikuti", async () => { if (await leaveRoom(r)) close(); }, true);
       pane.replaceChildren(col);
     };
-    body.append(hero, qa, tabBar, pane); back.append(bar, body); document.body.append(back); x.focus();
-    setTab("members");
+    body.append(hero, qa); if (prevRow) body.append(prevRow); body.append(tabBar, pane); back.append(bar, body); document.body.append(back); x.focus();
+    setTab(defs[0][0]);
   }
   const roomMenu = roomInfo;
   $("#morebtn").onclick = async () => {
