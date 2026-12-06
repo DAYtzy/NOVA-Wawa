@@ -1164,7 +1164,9 @@ def adm_health(db, u):
         dbmb = None
     try:
         vn_bytes = db.query(func.coalesce(func.sum(func.length(Media.data)), 0)).filter(Media.provider == "db").scalar() or 0
-    except Exception:
+    except Exception as e:
+        db.rollback()  # penting: di Postgres, query gagal bikin transaksi "aborted" - tanpa rollback, SEMUA query berikutnya di request ini ikut gagal
+        print("adm_health vn_bytes gagal:", e)
         vn_bytes = 0
     return jsonify(up=int(time.time() - START_TS), ping=ping, dbmb=dbmb, vnmb=round(vn_bytes / 1048576, 2),
                    users=db.query(func.count(User.id)).scalar() or 0,
