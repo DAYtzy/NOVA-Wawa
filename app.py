@@ -1175,14 +1175,14 @@ def adm_health(db, u):
 
 
 @app.post("/api/admin/announce")
-@owner_only
+@staff_only
 def adm_announce(db, u):
     text = ((request.get_json(silent=True) or {}).get("text") or "").strip()[:500]
     if not text:
         return jsonify(error="Isi pengumuman kosong."), 400
     pids = [p for (p,) in db.query(User.player_id).filter(User.player_id != OFFICIAL) if p not in _cache["banned"]]
     db.add_all([Message(sender=OFFICIAL, to_id=p, kind="text", body=enc(text)) for p in pids])
-    audit(db, u, "pengumuman", "%d pengguna" % len(pids), text)
+    audit(db, u, "announce", "%d pengguna" % len(pids), text)
     db.commit()
     return jsonify(sent=len(pids))
 
@@ -1885,11 +1885,11 @@ def disappear_set(db, u):
     return jsonify(ok=True, secs=secs)
 
 
-def own_room(db, u, rid):
+def own_room(db, u, rid, allow_staff=False):
     r = db.get(Room, rid)
     if not r:
         return None, (jsonify(error="Tidak ditemukan."), 404)
-    if r.owner != u.player_id:
+    if r.owner != u.player_id and not (allow_staff and is_staff(u)):
         return None, (jsonify(error="Hanya pemilik yang bisa melakukan ini."), 403)
     return r, None
 
@@ -1898,9 +1898,10 @@ def own_room(db, u, rid):
 @authed
 def room_members(db, u, rid):
     r = db.get(Room, rid)
-    if not r or not db.query(RoomMember.id).filter_by(room_id=rid, player_id=u.player_id).first():
+    staff = r and is_staff(u)  # mod/owner boleh lihat & kelola anggota grup/saluran mana pun, bukan cuma yang dia ikuti
+    if not r or not (staff or db.query(RoomMember.id).filter_by(room_id=rid, player_id=u.player_id).first()):
         return jsonify(error="Tidak ditemukan."), 404
-    if r.kind == "channel" and r.owner != u.player_id:
+    if r.kind == "channel" and r.owner != u.player_id and not staff:
         return jsonify(members=[], count=db.query(func.count(RoomMember.id)).filter(RoomMember.room_id == rid).scalar())
     ids = [m.player_id for m in db.query(RoomMember).filter_by(room_id=rid)]
     nm = {x.player_id: x.full_name for x in db.query(User).filter(User.player_id.in_(ids))}
@@ -1923,13 +1924,15 @@ def room_leave(db, u, rid):
 @app.post("/api/rooms/<int:rid>/kick")
 @authed
 def room_kick(db, u, rid):
-    r, err = own_room(db, u, rid)
+    r, err = own_room(db, u, rid, allow_staff=True)  # mod boleh kick anggota dari grup/saluran mana pun, bukan cuma pemilik grup itu
     if err:
         return err
     pid = str((request.get_json(silent=True) or {}).get("player_id") or "").strip().upper()
     if pid == r.owner:
         return jsonify(error="Pemilik tidak bisa dikeluarkan."), 400
     db.query(RoomMember).filter(RoomMember.room_id == rid, RoomMember.player_id == pid).delete(synchronize_session=False)
+    if r.owner != u.player_id:
+        audit(db, u, "kick_member", pid, "dari grup/saluran #%d (%s)" % (rid, r.name))
     db.commit()
     return jsonify(ok=True)
 
