@@ -1,4 +1,4 @@
-import os, re, json, time, base64, hashlib, secrets, string, threading
+import os, re, json, time, base64, hashlib, secrets, string, threading, traceback
 from datetime import datetime, timedelta
 from functools import wraps
 import bcrypt
@@ -29,6 +29,22 @@ def guard_secret():
 @app.after_request
 def sec_headers(r):
     return apply_headers(r, request.path)
+
+
+@app.errorhandler(Exception)
+def handle_any_error(e):
+    """Kalau ada bug tak terduga di endpoint manapun, tetap balas JSON (bukan halaman error HTML bawaan Flask)
+    supaya frontend bisa nunjukin pesan yang jelas, bukan 'Terjadi kesalahan' kosong, dan supaya traceback
+    aslinya tetap kecatat di log server buat ditelusuri."""
+    from werkzeug.exceptions import HTTPException
+    if isinstance(e, HTTPException):
+        return e
+    traceback.print_exc()
+    if request.path.startswith("/api/"):
+        return jsonify(error="Terjadi kesalahan di server (" + type(e).__name__ + "). Coba lagi; kalau berulang, kabari ownernya."), 500
+    raise e
+
+
 SECRET = os.getenv("SECRET_KEY", "").strip()
 SECRET_OK = len(SECRET) >= 16
 ON_VERCEL = bool(os.getenv("VERCEL"))
