@@ -93,21 +93,25 @@ def flags(db):
             a = db.get(AppSetting, "announce")
             m_on = db.get(AppSetting, "maint_on")
             m_tx = db.get(AppSetting, "maint_text")
-            metas = db.query(UserMeta).all()
             _cache.update(t=time.time(), banned={r.player_id for r in rows if r.banned},
                           vfy={r.player_id: r.verified for r in rows if r.verified is not None},
                           announce=(a.value if a and a.value else ""), pwchg={r.player_id for r in db.query(PwChange)},
                           mods={r.player_id for r in db.query(Role) if r.role == "mod"},
                           ccs={r.player_id for r in db.query(Role) if r.role == "cc"},
-                          badges={r.player_id: r.badge for r in metas if r.badge},
-                          muted={r.player_id: r.muted_until for r in metas if r.muted_until and r.muted_until > datetime.utcnow()},
-                          warns={r.player_id: r.warns for r in metas if r.warns},
                           maint=bool(m_on and m_on.value == "1"), maint_text=(m_tx.value if m_tx else ""))
             if _cache["first"] is None:
                 _cache["first"] = db.query(func.min(User.id)).filter(User.player_id != OFFICIAL).scalar()
         except Exception as e:
             db.rollback()
             print("flags gagal:", e)
+        try:  # tabel baru (user_meta): dipisah supaya kalau ini gagal, cache di atas tetap kepakai
+            metas = db.query(UserMeta).all()
+            _cache.update(badges={r.player_id: r.badge for r in metas if r.badge},
+                          muted={r.player_id: r.muted_until for r in metas if r.muted_until and r.muted_until > datetime.utcnow()},
+                          warns={r.player_id: r.warns for r in metas if r.warns})
+        except Exception as e:
+            db.rollback()
+            print("flags (user_meta) gagal:", e)
     return _cache
 
 
@@ -882,7 +886,7 @@ def adm_users(db, u):
         mu, xb = _cache["muted"].get(x.player_id), badge_of(x)
         out.append({"player_id": x.player_id, "full_name": x.full_name, "created_at": iso(x.created_at), "last_seen": iso(ls),
                     "online": bool(ls and (now - ls).total_seconds() < 90), "verified": is_verified(x),
-                    "owner": is_owner(x), "mod": is_mod(x), "cc": is_cc(x),
+                    "owner": is_owner(x), "mod": is_mod(x), "cc": is_cc(x), "badge": xb,
                     "red": xb == "red", "gray": xb == "gray", "yellow": xb == "yellow",
                     "banned": x.player_id in _cache["banned"], "muted": bool(mu), "warns": warn_count(x),
                     "country": (g.country if g else "") or "", "vpn": bool(g and g.vpn and is_owner(u)),
@@ -1078,7 +1082,7 @@ def adm_audit(db, u):
     rows = db.query(AuditLog).order_by(AuditLog.id.desc()).limit(80).all()
     ids = list({x.actor for x in rows})
     nm = {x.player_id: x.full_name for x in db.query(User).filter(User.player_id.in_(ids))} if ids else {}
-    return jsonify(log=[{"t": iso(x.ts), "actor": nm.get(x.actor, x.actor), "action": x.action, "target": x.target, "detail": x.detail or ""} for x in rows])
+    return jsonify(log=[{"t": iso(x.ts), "actor": x.actor, "actor_name": nm.get(x.actor, x.actor), "action": x.action, "target": x.target, "detail": x.detail or ""} for x in rows])
 
 
 @app.post("/api/admin/banner")

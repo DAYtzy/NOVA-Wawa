@@ -1915,10 +1915,15 @@ async function initDashboard() {
       const own = !!me.is_owner;
       document.querySelectorAll("#admin [data-own]").forEach((e) => (e.hidden = !own));
       $("#aintro").textContent = own ? "Kamu masuk sebagai owner. Semua tindakan di sini dicek ulang oleh server dan dicatat." : "Kamu masuk sebagai moderator. Kamu bisa menangani laporan dan memblokir pengguna. Tindakanmu dicatat.";
-      const [s, u, rp, r, sc, lg] = await Promise.all([api("/admin/stats"), api("/admin/users?q=" + encodeURIComponent(q)), api("/admin/reports"),
-        api("/admin/rooms?q=" + encodeURIComponent($("#arsearch").value.trim())), own ? api("/admin/security") : { items: [] }, own ? api("/admin/audit") : { log: [] }]);
-      adm.stats = s;
-      $("#amstate").textContent = s.maint ? "Mode perawatan AKTIF: " + s.maint : "Mode perawatan mati. Pengguna biasa bisa memakai aplikasi.";
+      const errLi = (why) => emptyLi("Gagal memuat" + (why ? ": " + why : "."));
+      // allSettled dipakai (bukan Promise.all) supaya satu bagian yang gagal tidak membuat SEMUA bagian panel kosong
+      const [s, u, rp, r, sc, lg] = await Promise.allSettled([api("/admin/stats"), api("/admin/users?q=" + encodeURIComponent(q)), api("/admin/reports"),
+        api("/admin/rooms?q=" + encodeURIComponent($("#arsearch").value.trim())), own ? api("/admin/security") : Promise.resolve({ items: [] }), own ? api("/admin/audit") : Promise.resolve({ log: [] })]);
+      if (s.status === "fulfilled") {
+        adm.stats = s.value;
+        $("#amstate").textContent = s.value.maint ? "Mode perawatan AKTIF: " + s.value.maint : "Mode perawatan mati. Pengguna biasa bisa memakai aplikasi.";
+        $("#astats").replaceChildren(...[["users", "Pengguna"], ["online", "Online"], ["new24", "Baru 24 jam"], ["msgs24", "Pesan 24 jam"], ["groups", "Grup"], ["channels", "Saluran"]].map(([k, l]) => { const c = mk("div", null, "astat"); c.append(mk("b", String(s.value[k])), mk("small", l)); return c; }));
+      } else { $("#amstate").textContent = "Gagal memuat status mode perawatan."; $("#astats").replaceChildren(errLi(s.reason && s.reason.message)); }
       api("/admin/activity").then((a) => {
         const bars = (el, arr, n, step) => {
           const map = new Map(arr.map((x) => [Math.floor(new Date(x.t).getTime() / step), x.n])), end = Math.floor(Date.now() / step), vals = [];
@@ -1928,14 +1933,18 @@ async function initDashboard() {
         bars($("#achart"), a.hours, 24, 3600000); bars($("#achart2"), a.days, 7, 86400000);
       }).catch(() => {});
       if (own) loadHealth();
-      $("#aaudit").replaceChildren(...(lg.log.length ? lg.log.map((x) => row(null, x.actor_name + " · " + (AUDIT[x.action] || x.action), (x.detail ? x.detail + " · " : "") + (x.target ? x.target + " · " : "") + ago(x.t), () => {})) : [emptyLi("Belum ada catatan.")]));
-      $("#areports").replaceChildren(...(rp.reports.length ? rp.reports.map((x) => row(null, x.target_name + " · " + (REASON[x.reason] || x.reason),
+      if (lg.status === "fulfilled") $("#aaudit").replaceChildren(...(lg.value.log.length ? lg.value.log.map((x) => row(null, (x.actor_name || x.actor) + " · " + (AUDIT[x.action] || x.action), (x.detail ? x.detail + " · " : "") + (x.target ? x.target + " · " : "") + ago(x.t), () => {})) : [emptyLi("Belum ada catatan.")]));
+      else $("#aaudit").replaceChildren(errLi(lg.reason && lg.reason.message));
+      if (rp.status === "fulfilled") $("#areports").replaceChildren(...(rp.value.reports.length ? rp.value.reports.map((x) => row(null, x.target_name + " · " + (REASON[x.reason] || x.reason),
         x.reporter_name + " melapor · " + ago(x.t) + (x.count > 1 ? " · " + x.count + " laporan" : "") + (x.detail ? " · " + x.detail : ""), () => reportActions(x), { badge: x.blocked ? "BLOKIR" : "" })) : [emptyLi("Tidak ada laporan baru.")]));
-      $("#asec").replaceChildren(...sc.items.map((x) => { const li = mk("li", null, "sitem " + (x.ok ? "ok" : "bad")); li.append(mk("b", (x.ok ? "✓ " : "✗ ") + x.name), mk("small", x.note)); return li; }));
-      $("#astats").replaceChildren(...[["users", "Pengguna"], ["online", "Online"], ["new24", "Baru 24 jam"], ["msgs24", "Pesan 24 jam"], ["groups", "Grup"], ["channels", "Saluran"]].map(([k, l]) => { const c = mk("div", null, "astat"); c.append(mk("b", String(s[k])), mk("small", l)); return c; }));
-      $("#ausers").replaceChildren(...(u.users.length ? u.users.map((x) => row(null, x.full_name, x.player_id + " · daftar " + dshort(x.created_at) + " · " + (x.online ? "online" : ago(x.last_seen)),
+      else $("#areports").replaceChildren(errLi(rp.reason && rp.reason.message));
+      if (sc.status === "fulfilled") $("#asec").replaceChildren(...sc.value.items.map((x) => { const li = mk("li", null, "sitem " + (x.ok ? "ok" : "bad")); li.append(mk("b", (x.ok ? "✓ " : "✗ ") + x.name), mk("small", x.note)); return li; }));
+      else $("#asec").replaceChildren(errLi(sc.reason && sc.reason.message));
+      if (u.status === "fulfilled") $("#ausers").replaceChildren(...(u.value.users.length ? u.value.users.map((x) => row(null, x.full_name, x.player_id + " · daftar " + dshort(x.created_at) + " · " + (x.online ? "online" : ago(x.last_seen)),
         () => userActions(x), { vb: x.badge, tag: x.owner ? "OWNER" : x.mod ? "MOD" : x.cc ? "CC" : "", badge: x.banned ? "BLOKIR" : "", online: x.online })) : [emptyLi("Tidak ada pengguna yang cocok.")]));
-      $("#arooms").replaceChildren(...(r.rooms.length ? r.rooms.map((x) => row(null, x.name, (x.kind === "group" ? "Grup" : "Saluran") + " · " + x.count + " anggota · oleh " + x.owner, () => roomActions(x), { vb: x.bdg, tag: RB[x.bdg] || "", avEl: chAv(x.kind) })) : [emptyLi($("#arsearch").value.trim() ? "Tidak ada yang cocok." : "Belum ada grup atau saluran.")]));
+      else $("#ausers").replaceChildren(errLi(u.reason && u.reason.message));
+      if (r.status === "fulfilled") $("#arooms").replaceChildren(...(r.value.rooms.length ? r.value.rooms.map((x) => row(null, x.name, (x.kind === "group" ? "Grup" : "Saluran") + " · " + x.count + " anggota · oleh " + x.owner, () => roomActions(x), { vb: x.bdg, tag: RB[x.bdg] || "", avEl: chAv(x.kind) })) : [emptyLi($("#arsearch").value.trim() ? "Tidak ada yang cocok." : "Belum ada grup atau saluran.")]));
+      else $("#arooms").replaceChildren(errLi(r.reason && r.reason.message));
     } catch (e) { toast(e.message); }
   }
   async function loadHealth() {
