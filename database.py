@@ -1,5 +1,5 @@
 import os
-from sqlalchemy import create_engine, Column, Integer, String, DateTime, Text, func
+from sqlalchemy import create_engine, Column, Integer, String, DateTime, Text, func, inspect, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy.pool import NullPool
 from security import dec  # isi pesan dienkripsi di database kalau DATA_KEY diisi
@@ -57,6 +57,28 @@ class Message(Base):  # kind: 'text' = pesan, 'sig' = signaling panggilan WebRTC
 
 def init_db():
     Base.metadata.create_all(engine)
+    _patch_audit_log()
+
+
+def _patch_audit_log():
+    """Tabel audit_log di database production dibuat sebelum kolom "ts" ada di model ini, dan
+    create_all() cuma bikin tabel BARU, tidak pernah menambah kolom ke tabel yang sudah ada -
+    jadi kolomnya hilang di sana dan setiap audit() gagal (ProgrammingError: column "ts" does
+    not exist). Ini satu-satunya ALTER yang disengaja di proyek ini, dan aman: cuma menambah
+    kolom yang hilang, tidak menyentuh data yang sudah ada, dan dicek dulu supaya tidak diulang."""
+    try:
+        insp = inspect(engine)
+        if "audit_log" not in insp.get_table_names():
+            return
+        cols = {c["name"] for c in insp.get_columns("audit_log")}
+        if "ts" in cols:
+            return
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE audit_log ADD COLUMN ts TIMESTAMP"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_audit_log_ts ON audit_log (ts)"))
+        print("audit_log: kolom ts ditambahkan.")
+    except Exception as e:
+        print("patch audit_log gagal:", e)
 
 
 from sqlalchemy import Boolean
