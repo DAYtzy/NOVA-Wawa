@@ -40,6 +40,10 @@ def handle_any_error(e):
     if isinstance(e, HTTPException):
         return e
     traceback.print_exc()
+    if request.path.startswith("/api/admin/") or request.path.startswith("/api/rooms/"):
+        # bagian ini cuma diakses staff; pesan error asli ditampilkan biar gampang dilacak tanpa perlu buka log server
+        detail = str(e)
+        return jsonify(error="Terjadi kesalahan di server (" + type(e).__name__ + "): " + detail[:300]), 500
     if request.path.startswith("/api/"):
         return jsonify(error="Terjadi kesalahan di server (" + type(e).__name__ + "). Coba lagi; kalau berulang, kabari ownernya."), 500
     raise e
