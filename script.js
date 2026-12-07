@@ -1477,7 +1477,7 @@ async function initDashboard() {
     else { document.documentElement.style.removeProperty("--c-ink"); localStorage.removeItem("nova_theme_ink"); }
   }
   function openThemePicker() {
-    const cur = localStorage.getItem("nova_theme") || "violet";
+    const _th = localStorage.getItem("nova_theme"); const cur = _th === null ? "neon" : (_th || "violet");
     const back = mk("div", null, "dlg-back"), box = mk("div", null, "dlg");
     box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", "thm-t");
     const h = mk("h2", "Pilih tema"); h.id = "thm-t"; box.append(h);
@@ -1549,7 +1549,7 @@ async function initDashboard() {
     ok.focus();
   }
   $("#thmbtn").onclick = openThemePicker;
-  (() => { const id = localStorage.getItem("nova_theme") || "violet"; $("#thmsub").textContent = id === "custom" ? "Custom" : (THEMES.find((x) => x.id === id) || {}).name || "Klasik"; })();
+  (() => { const _st = localStorage.getItem("nova_theme"); const id = _st === null ? "neon" : (_st || "violet"); $("#thmsub").textContent = id === "custom" ? "Custom" : (THEMES.find((x) => x.id === id) || {}).name || "Klasik"; })();
   $("#verifybtn").onclick = async () => { try { await api("/email/resend", { method: "POST" }); toast("Tautan verifikasi dikirim. Cek kotak masuk dan folder spam."); } catch (e) { toast(e.message); } };
   $("#delbtn").onclick = async () => {
     const r = await dialog({ title: "Hapus akun?", desc: "Akun, pesan, kontak, story, foto dan video, serta grup dan saluran milikmu dihapus permanen. Tidak bisa dibatalkan.", fields: [{ name: "pw", label: "Masukkan password untuk konfirmasi", type: "password", auto: "current-password", required: true }], ok: "Hapus permanen" });
