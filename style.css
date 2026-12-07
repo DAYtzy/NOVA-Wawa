@@ -347,6 +347,7 @@ textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 
 /* lencana owner + panel owner */
 .own{font-style:normal;font-size:.62rem;font-weight:700;background:var(--red);color:#fff;border:1px solid var(--bd);padding:0 .35rem;margin-left:.4rem;vertical-align:.1em;letter-spacing:.06em}
+.own.cc{background:#eab308;color:#1a1a1a}
 .astats{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin-bottom:.4rem}
 .astat{background:#fff;color:var(--w-ink);border:1px solid var(--bd);box-shadow:0 4px 14px var(--shadow);padding:.6rem .3rem;text-align:center}
 .astat b{display:block;font:700 1.5rem "Space Grotesk",sans-serif}

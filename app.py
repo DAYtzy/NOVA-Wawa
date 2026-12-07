@@ -154,17 +154,12 @@ def is_staff(u):
 
 
 def badge_of(u):
-    return visual_badge(is_mod(u), is_cc(u), _cache["badges"].get(u.player_id, ""), is_verified(u))
+    return visual_badge(_cache["badges"].get(u.player_id, ""), is_verified(u))
 
 
-def visual_badge(mod, cc, manual, verified):
-    """Satu akun cuma pegang satu centang/title - jabatan (MOD/CC) menang otomatis atas title manual,
-    biar sesuai permintaan: MOD selalu merah, CC selalu emas, baru title manual (merah/abu/emas lain),
-    lalu centang biru (verified) kalau tak ada title apa-apa."""
-    if mod:
-        return "red"
-    if cc:
-        return "yellow"
+def visual_badge(manual, verified):
+    """MOD/CC sudah punya label sendiri (tag merah/emas) - jangan dobel dikasih centang juga.
+    Centang cuma buat title warna manual (merah/abu/emas lain) atau centang biru (verified)."""
     if manual:
         return manual
     if verified:
@@ -933,7 +928,7 @@ def adm_users(db, u):
         xmod, xcc = roles.get(x.player_id) == "mod", roles.get(x.player_id) == "cc"
         out.append({"player_id": x.player_id, "full_name": x.full_name, "created_at": iso(x.created_at), "last_seen": iso(ls),
                     "online": bool(ls and (now - ls).total_seconds() < 90), "verified": verified,
-                    "owner": is_owner(x), "mod": xmod, "cc": xcc, "badge": xb, "vb": visual_badge(xmod, xcc, xb, verified),
+                    "owner": is_owner(x), "mod": xmod, "cc": xcc, "badge": xb, "vb": visual_badge(xb, verified),
                     "red": xb == "red", "gray": xb == "gray", "yellow": xb == "yellow",
                     "banned": bool(flag and flag.banned), "muted": bool(mu), "warns": (meta.warns if meta else 0) or 0,
                     "country": (g.country if g else "") or "", "vpn": bool(g and g.vpn and is_owner(u)),
