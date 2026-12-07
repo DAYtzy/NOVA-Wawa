@@ -1426,7 +1426,7 @@ async function initDashboard() {
   /* ----- tema tampilan: 5 pilihan siap pakai + custom (tersimpan per perangkat) ----- */
   const THEMES = [
     { id: "violet", name: "Klasik", c1: "#FFD93D", c2: "#FF4757", bg: "#FFF6DC" },
-    { id: "neon", name: "Neon Nova (Ungu)", c1: "#b026ff", c2: "#00e5ff", bg: "#0a0612" },
+    { id: "neon", name: "Nova Ungu", c1: "#6C5CE7", c2: "#5B8DF0", bg: "#0b0b14" },
     { id: "forest", name: "Hutan", c1: "#2ED573", c2: "#2f9e8f", bg: "#0d1f14" },
     { id: "redwhite", name: "Merah Putih", c1: "#E53935", c2: "#8c1c1c", bg: "#ffffff" },
     { id: "mono", name: "Hitam Putih", c1: "#e5e5e5", c2: "#111111", bg: "#ffffff" },
