@@ -37,7 +37,11 @@ input:focus-visible,button:focus-visible,.btn:focus-visible,.item:focus-visible{
 .link{color:var(--mut)}
 /* ikon */
 .ic{width:1.35em;height:1.35em;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-.ic.seal{width:1.05em;height:1.05em;margin-left:.3em;vertical-align:-.15em}
+.ic.seal{width:1.05em;height:1.05em;margin-left:.3em;vertical-align:-.15em;color:#2F80FF}
+.ic.seal.red{color:#f4495f}
+.ic.seal.gray{color:#8d8da3}
+.ic.seal.yellow{color:#eab308}
+.ic.seal.purple{color:#a855f7}
 .btn .ic{width:1.15em;height:1.15em;margin-right:.45em;vertical-align:-.2em}
 /* header */
 .top{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:.6rem;min-height:56px;background:var(--y);border-bottom:1px solid var(--bd);padding:.5rem 1rem}

@@ -154,7 +154,22 @@ def is_staff(u):
 
 
 def badge_of(u):
-    return _cache["badges"].get(u.player_id, "")
+    return visual_badge(is_mod(u), is_cc(u), _cache["badges"].get(u.player_id, ""), is_verified(u))
+
+
+def visual_badge(mod, cc, manual, verified):
+    """Satu akun cuma pegang satu centang/title - jabatan (MOD/CC) menang otomatis atas title manual,
+    biar sesuai permintaan: MOD selalu merah, CC selalu emas, baru title manual (merah/abu/emas lain),
+    lalu centang biru (verified) kalau tak ada title apa-apa."""
+    if mod:
+        return "red"
+    if cc:
+        return "yellow"
+    if manual:
+        return manual
+    if verified:
+        return "blue"
+    return ""
 
 
 def muted_until(u):
@@ -897,18 +912,30 @@ def adm_users(db, u):
     if q:
         qs = qs.filter(or_(User.full_name.ilike("%" + q + "%"), User.player_id.like(q + "%")))
     rows = qs.order_by(User.id.desc()).limit(60).all()
-    ext = {e.player_id: e for e in db.query(ProfileExt).filter(ProfileExt.player_id.in_([x.player_id for x in rows]))}
-    geo = {g.player_id: g for g in db.query(Geo).filter(Geo.player_id.in_([x.player_id for x in rows]))}
+    ids = [x.player_id for x in rows]
+    # dibaca langsung dari database (bukan dari _cache yang 15 detik) supaya aksi staff (jadikan mod/cc,
+    # kasih badge, mute, dll) langsung kelihatan efeknya pas daftar ini dimuat ulang - cache per-instance
+    # di serverless bikin "butuh klik berkali-kali" kalau baca lewat _cache
+    ext = {e.player_id: e for e in db.query(ProfileExt).filter(ProfileExt.player_id.in_(ids))}
+    geo = {g.player_id: g for g in db.query(Geo).filter(Geo.player_id.in_(ids))}
+    roles = {r.player_id: r.role for r in db.query(Role).filter(Role.player_id.in_(ids))}
+    metas = {m.player_id: m for m in db.query(UserMeta).filter(UserMeta.player_id.in_(ids))}
+    flagz = {f.player_id: f for f in db.query(UserFlag).filter(UserFlag.player_id.in_(ids))}
     now, out = datetime.utcnow(), []
     for x in rows:
         ls = ext[x.player_id].last_seen if x.player_id in ext else None
         g = geo.get(x.player_id)
-        mu, xb = _cache["muted"].get(x.player_id), badge_of(x)
+        meta = metas.get(x.player_id)
+        flag = flagz.get(x.player_id)
+        xb = (meta.badge if meta else "") or ""
+        mu = meta.muted_until if meta and meta.muted_until and meta.muted_until > now else None
+        verified = flag.verified if flag and flag.verified is not None else is_verified(x)
+        xmod, xcc = roles.get(x.player_id) == "mod", roles.get(x.player_id) == "cc"
         out.append({"player_id": x.player_id, "full_name": x.full_name, "created_at": iso(x.created_at), "last_seen": iso(ls),
-                    "online": bool(ls and (now - ls).total_seconds() < 90), "verified": is_verified(x),
-                    "owner": is_owner(x), "mod": is_mod(x), "cc": is_cc(x), "badge": xb,
+                    "online": bool(ls and (now - ls).total_seconds() < 90), "verified": verified,
+                    "owner": is_owner(x), "mod": xmod, "cc": xcc, "badge": xb, "vb": visual_badge(xmod, xcc, xb, verified),
                     "red": xb == "red", "gray": xb == "gray", "yellow": xb == "yellow",
-                    "banned": x.player_id in _cache["banned"], "muted": bool(mu), "warns": warn_count(x),
+                    "banned": bool(flag and flag.banned), "muted": bool(mu), "warns": (meta.warns if meta else 0) or 0,
                     "country": (g.country if g else "") or "", "vpn": bool(g and g.vpn and is_owner(u)),
                     "email": mask_email(x.email), "pw": "••••••••"})
     return jsonify(users=out)
@@ -931,8 +958,14 @@ def adm_verify(db, u, pid):
         return err
     val = bool((request.get_json(silent=True) or {}).get("value"))
     set_flag(db, t.player_id, verified=val)
-    audit(db, u, "centang_biru" if val else "cabut_centang", t.player_id, t.full_name)
+    if val:  # cuma boleh pegang satu title/centang - kasih biru berarti cabut centang warna yang lain
+        m = db.get(UserMeta, t.player_id)
+        if m and m.badge:
+            m.badge = ""
+            db.add(m)
+    audit(db, u, "verify_on" if val else "verify_off", t.player_id, t.full_name)
     db.commit()
+    _cache["t"] = 0.0
     return jsonify(ok=True)
 
 
@@ -944,7 +977,7 @@ def adm_block(db, u, pid):
         return err
     val = bool((request.get_json(silent=True) or {}).get("value"))
     set_flag(db, t.player_id, banned=val)
-    audit(db, u, "blokir" if val else "buka_blokir", t.player_id, t.full_name)
+    audit(db, u, "block" if val else "unblock", t.player_id, t.full_name)
     db.commit()
     return jsonify(ok=True)
 
@@ -1051,6 +1084,8 @@ def adm_badge(db, u, pid):
     m = db.get(UserMeta, t.player_id) or UserMeta(player_id=t.player_id)
     m.badge = color if on else ("" if m.badge == color else m.badge)
     db.add(m)
+    if on:  # cuma boleh pegang satu title/centang - kasih warna berarti cabut centang biru (verified) yang lain
+        set_flag(db, t.player_id, verified=False)
     audit(db, u, "badge_" + color + ("_on" if on else "_off"), t.player_id, t.full_name)
     db.commit()
     _cache["t"] = 0.0
