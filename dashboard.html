@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b0b14">
-<script>try{var t=localStorage.getItem("nova_theme");if(t===null)t="neon";if(t)document.documentElement.setAttribute("data-theme",t);var a=localStorage.getItem("nova_theme_acc"),a2=localStorage.getItem("nova_theme_acc2");if(a)document.documentElement.style.setProperty("--c-acc",a);if(a2)document.documentElement.style.setProperty("--c-acc2",a2);var ik=localStorage.getItem("nova_theme_ink");if(ik)document.documentElement.style.setProperty("--c-ink",ik);var ft=localStorage.getItem("nova_theme_font");if(ft)document.documentElement.style.setProperty("--c-font",ft);}catch(e){}</script>
+<script>try{var t=localStorage.getItem("nova_theme");if(t===null)t="neon";if(t)document.documentElement.setAttribute("data-theme",t);var a=localStorage.getItem("nova_theme_acc"),a2=localStorage.getItem("nova_theme_acc2");if(a)document.documentElement.style.setProperty("--c-acc",a);if(a2)document.documentElement.style.setProperty("--c-acc2",a2);var ik=localStorage.getItem("nova_theme_ink");if(ik)document.documentElement.style.setProperty("--c-ink",ik);var ft=localStorage.getItem("nova_theme_font");if(ft)document.documentElement.style.setProperty("--c-font",ft);var ns=localStorage.getItem("nova_navstyle");if(ns)document.documentElement.setAttribute("data-nav",ns);}catch(e){}</script>
 <title>NOVA WAWA</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
@@ -105,6 +105,7 @@
     <button id="admbtn" class="card2 setr" hidden><svg class="ic lead"><use href="#i-lock"/></svg><span><b id="admtitle">Panel Owner</b><small id="admsub">Kelola pengguna, banner, laporan, dan pengumuman</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <p class="lab">TAMPILAN</p>
     <button id="thmbtn" class="card2 setr"><svg class="ic lead"><use href="#i-globe"/></svg><span><b>Tema tampilan</b><small id="thmsub">Kuning Klasik</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
+    <button id="navbtn" class="card2 setr"><svg class="ic lead"><use href="#i-phone"/></svg><span><b>Gaya navigasi</b><small id="navsub">Klasik</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <p class="lab">AKUN</p>
     <button id="pphoto" class="card2 setr"><svg class="ic lead"><use href="#i-camera"/></svg><span><b>Ganti foto profil</b></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <button id="pdel" class="card2 setr"><svg class="ic lead"><use href="#i-trash"/></svg><span><b>Hapus foto profil</b></span><svg class="ic"><use href="#i-chev"/></svg></button>
@@ -182,6 +183,7 @@
 <button id="fabt" class="fab t" aria-label="Status teks" title="Status teks" hidden><svg class="ic"><use href="#i-type"/></svg></button>
 <button id="fab" class="fab" aria-label="Tambah"><svg class="ic"><use href="#i-plus"/></svg></button>
 <nav class="nav">
+  <i id="navind" class="nav-ind" aria-hidden="true"></i>
   <button data-s="home" class="on"><svg class="ic"><use href="#i-chat"/></svg><span>Chat</span></button>
   <button data-s="upd"><svg class="ic"><use href="#i-news"/></svg><span>Pembaruan</span></button>
   <button data-s="calls"><svg class="ic"><use href="#i-phone"/></svg><span>Panggilan</span></button>

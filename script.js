@@ -229,6 +229,7 @@ async function initDashboard() {
     $("#fab").hidden = !["home", "upd"].includes(base); $("#fabt").hidden = base !== "upd";
     $(".nav").hidden = (id === "room" && !wide) || id === "explore";
     document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("on", b.dataset.s === (base === "explore" ? "upd" : base === "admin" ? "profile" : base)));
+    moveNavInd();
     if (loaders[id]) loaders[id]();
     render();
   }
@@ -1476,6 +1477,32 @@ async function initDashboard() {
     if (hex) { document.documentElement.style.setProperty("--c-ink", hex); localStorage.setItem("nova_theme_ink", hex); }
     else { document.documentElement.style.removeProperty("--c-ink"); localStorage.removeItem("nova_theme_ink"); }
   }
+  /* ----- gaya navigasi: bar klasik atau "Liquid Glass" ala iOS 26 (bubble kaca yang meleyot pindah tab) ----- */
+  const NAVSTYLES = [{ id: "classic", name: "Klasik" }, { id: "glass", name: "Liquid Glass (iOS)" }];
+  function moveNavInd() {
+    const ind = $("#navind"), nav = $(".nav");
+    if (!ind || !nav || document.documentElement.getAttribute("data-nav") !== "glass") return;
+    const on = nav.querySelector("button.on");
+    if (!on) return;
+    ind.style.width = on.offsetWidth + "px";
+    ind.style.transform = "translateX(" + on.offsetLeft + "px)";
+  }
+  function applyNavStyle(id) {
+    if (id === "glass") document.documentElement.setAttribute("data-nav", "glass"); else document.documentElement.removeAttribute("data-nav");
+    localStorage.setItem("nova_navstyle", id === "classic" ? "" : id);
+    $("#navsub").textContent = (NAVSTYLES.find((x) => x.id === id) || {}).name || "Klasik";
+    requestAnimationFrame(moveNavInd);
+  }
+  async function openNavPicker() {
+    const cur = localStorage.getItem("nova_navstyle") || "classic";
+    const r = await dialog({ title: "Gaya navigasi", desc: "Bentuk bar navigasi di bawah layar. Liquid Glass meniru efek kaca cair iOS 26 - bubble aktifnya meleyot pindah saat ganti tab.", ok: null,
+      actions: NAVSTYLES.map((n) => ({ key: n.id, label: n.name + (cur === n.id ? " (aktif)" : "") })) });
+    if (!r) return;
+    applyNavStyle(r.action);
+  }
+  $("#navbtn").onclick = openNavPicker;
+  (() => { const id = localStorage.getItem("nova_navstyle") || "classic"; $("#navsub").textContent = (NAVSTYLES.find((x) => x.id === id) || {}).name || "Klasik"; })();
+  window.addEventListener("resize", moveNavInd);
   function openThemePicker() {
     const _th = localStorage.getItem("nova_theme"); const cur = _th === null ? "neon" : (_th || "violet");
     const back = mk("div", null, "dlg-back"), box = mk("div", null, "dlg");

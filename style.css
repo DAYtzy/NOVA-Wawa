@@ -190,9 +190,17 @@ main{max-width:640px;margin:0 auto;padding:1rem 1rem 8rem}
 .fab:active{transform:scale(.97)}
 .fab.t{bottom:9.4rem;width:50px;height:50px;right:1.3rem;background:var(--card);color:var(--card-ink)}
 .fab.t .ic{width:1.5rem;height:1.5rem}
-.nav{position:fixed;left:0;right:0;bottom:0;z-index:3;display:flex;background:var(--card);color:var(--card-ink);border-top:1px solid var(--bd)}
-.nav button{flex:1;display:grid;justify-items:center;gap:.1rem;background:none;border:0;padding:.55rem .1rem;font:700 .66rem var(--font);cursor:pointer;color:var(--w-ink)}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:3;display:flex;background:var(--card);color:var(--card-ink);border-top:1px solid var(--bd);transition:background .3s,border-radius .3s,inset .3s,box-shadow .3s}
+.nav button{flex:1;display:grid;justify-items:center;gap:.1rem;background:none;border:0;padding:.55rem .1rem;font:700 .66rem var(--font);cursor:pointer;color:var(--card-ink)}
 .nav .on{background:var(--y);box-shadow:inset 0 3px 0 var(--ink)}
+.nav-ind{display:none}
+/* gaya navigasi "Liquid Glass" (opsional, lihat Profil > Tampilan > Gaya navigasi): bar mengambang,
+   kaca buram, dan satu bubble kaca yang meleyot (morph lebar + geser) pindah ke tab aktif. */
+[data-nav="glass"] .nav{left:.6rem;right:.6rem;bottom:.6rem;border-radius:999px;border:1px solid color-mix(in srgb,#fff 25%,var(--bd));border-top:1px solid color-mix(in srgb,#fff 25%,var(--bd));background:color-mix(in srgb,var(--card) 58%,transparent);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);box-shadow:0 14px 34px var(--shadow),inset 0 1px 0 color-mix(in srgb,#fff 35%,transparent)}
+[data-nav="glass"] .nav button{position:relative;z-index:1;opacity:.62;transition:opacity .25s}
+[data-nav="glass"] .nav button.on{opacity:1}
+[data-nav="glass"] .nav .on{background:none;box-shadow:none}
+[data-nav="glass"] .nav-ind{display:block;position:absolute;top:.3rem;bottom:.3rem;left:0;width:25%;border-radius:999px;background:color-mix(in srgb,var(--y) 30%,transparent);border:1px solid color-mix(in srgb,#fff 45%,var(--y) 25%);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 55%,transparent),0 2px 12px color-mix(in srgb,var(--y) 45%,transparent);transition:transform .5s cubic-bezier(.2,1.4,.3,1),width .5s cubic-bezier(.2,1.4,.3,1);pointer-events:none;z-index:0}
 /* story viewer */
 .sv{position:fixed;inset:0;z-index:11;background:#000;display:flex;flex-direction:column}
 .svbar{display:flex;gap:.6rem;align-items:center;background:var(--y);border-bottom:1px solid var(--bd);padding:.6rem;font-weight:700}
