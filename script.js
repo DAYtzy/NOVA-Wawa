@@ -219,6 +219,7 @@ async function initDashboard() {
   const TITLES = { home: "NOVA WAWA", upd: "Pembaruan", calls: "Panggilan", profile: "Profil", explore: "Cari Saluran", admin: "Panel Owner" };
   function show(id) {
     const wide = matchMedia("(min-width:900px)").matches;  // komputer: daftar chat tetap terlihat di kiri saat chat dibuka di kanan
+    const prevId = st.screen;
     st.screen = id; if (id !== "room" && id !== "explore" && id !== "admin") st.tab = id;
     const base = wide && id === "room" ? st.tab : id;
     SCREENS.forEach((s) => ($("#" + s).hidden = s !== id && !(wide && id === "room" && s === st.tab)));
@@ -230,6 +231,7 @@ async function initDashboard() {
     $(".nav").hidden = (id === "room" && !wide) || id === "explore";
     document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("on", b.dataset.s === (base === "explore" ? "upd" : base === "admin" ? "profile" : base)));
     moveNavInd();
+    if (prevId !== id) { const el = $("#" + id); el.classList.remove("pagein"); void el.offsetWidth; el.classList.add("pagein"); }
     if (loaders[id]) loaders[id]();
     render();
   }

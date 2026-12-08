@@ -11,12 +11,17 @@
 :root[data-theme="immersive"]{--bg:#070b14;--y:#22D3EE;--red:#8b5cf6;--ink:var(--c-ink,#e8faff);--mut:#7fa3b8;--grn:#39ff14;--blue:#8b5cf6;--card:color-mix(in srgb,var(--ink) 10%,var(--bg) 90%);--card-ink:var(--ink)}
 :root[data-theme="darkmode"]{--bg:#0b0f17;--y:#2F80FF;--red:#ef4444;--ink:var(--c-ink,#e9eef5);--mut:#8a94a6;--grn:#22c55e;--blue:#60A5FA;--card:color-mix(in srgb,var(--ink) 10%,var(--bg) 90%);--card-ink:var(--ink)}
 :root[data-theme="retro"]{--bg:#F4E4C9;--y:#C84B31;--red:#8B3A3A;--ink:var(--c-ink,#2b1810);--mut:#8a6f56;--grn:#6b8e4e;--blue:#4a7c7c}
-*{box-sizing:border-box}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;min-height:100%}
 body{background:var(--bg);color:var(--ink);font:500 1rem/1.45 var(--font)}
 h1,h2,.av,.pid{font-family:"Space Grotesk",sans-serif}
 [hidden]{display:none!important}
 button{color:inherit}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+/* transisi pindah tab/layar - satu fade+scale kecil yang sama di semua layar, bukan beda-beda per elemen */
+@keyframes pagein{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:scale(1)}}
+.pagein{animation:pagein .2s cubic-bezier(.32,.86,.37,1)}
+@media (prefers-reduced-motion:reduce){.pagein{animation:none}}
 /* halaman masuk / landing */
 .center{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2rem;padding:1.5rem;text-align:center}
 .logo{width:min(260px,70vw);border:1px solid var(--bd);box-shadow:0 7px 20px var(--shadow);background:#000}
@@ -196,8 +201,8 @@ main{max-width:640px;margin:0 auto;padding:1rem 1rem 8rem}
 .nav-ind{display:none}
 /* gaya navigasi "Liquid Glass" (opsional, lihat Profil > Tampilan > Gaya navigasi): bar mengambang,
    kaca buram, dan satu bubble kaca yang meleyot (morph lebar + geser) pindah ke tab aktif. */
-[data-nav="glass"] .nav{left:.6rem;right:.6rem;bottom:.6rem;border-radius:999px;border:1px solid color-mix(in srgb,#fff 25%,var(--bd));border-top:1px solid color-mix(in srgb,#fff 25%,var(--bd));background:color-mix(in srgb,var(--card) 58%,transparent);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);box-shadow:0 14px 34px var(--shadow),inset 0 1px 0 color-mix(in srgb,#fff 35%,transparent)}
-[data-nav="glass"] .nav button{position:relative;z-index:1;opacity:.62;transition:opacity .25s}
+[data-nav="glass"] .nav{left:1.1rem;right:1.1rem;bottom:.9rem;border-radius:999px;border:1px solid color-mix(in srgb,#fff 25%,var(--bd));border-top:1px solid color-mix(in srgb,#fff 25%,var(--bd));background:color-mix(in srgb,var(--card) 58%,transparent);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);box-shadow:0 14px 34px var(--shadow),inset 0 1px 0 color-mix(in srgb,#fff 35%,transparent)}
+[data-nav="glass"] .nav button{position:relative;z-index:1;opacity:.62;transition:opacity .25s;padding:.42rem .1rem .48rem;font-size:.58rem}
 [data-nav="glass"] .nav button.on{opacity:1}
 [data-nav="glass"] .nav .on{background:none;box-shadow:none}
 [data-nav="glass"] .nav-ind{display:block;position:absolute;top:.3rem;bottom:.3rem;left:0;width:25%;border-radius:999px;background:color-mix(in srgb,var(--y) 30%,transparent);border:1px solid color-mix(in srgb,#fff 45%,var(--y) 25%);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 55%,transparent),0 2px 12px color-mix(in srgb,var(--y) 45%,transparent);transition-property:transform,width;transition-timing-function:cubic-bezier(.22,1.4,.3,1);pointer-events:none;z-index:0}
