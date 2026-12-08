@@ -102,12 +102,25 @@ migrate_ids()
 
 
 _cache = {"t": 0.0, "banned": set(), "vfy": {}, "first": None, "announce": "", "pwchg": set(), "mods": set(),
-          "ccs": set(), "badges": {}, "muted": {}, "warns": {}, "maint": False, "maint_text": ""}
+          "ccs": set(), "resmis": set(), "badges": {}, "muted": {}, "warns": {}, "maint": False, "maint_text": ""}
 
 
 def flags(db):
     """Daftar blokir, centang manual, dan banner. Disimpan di memori ~15 detik supaya tidak membebani database."""
     if time.time() - _cache["t"] > 15:
+        try:  # cabut blokir sementara yang udah lewat waktunya, sebelum baca status blokir di bawah
+            now = datetime.utcnow()
+            expired = db.query(UserMeta).filter(UserMeta.banned_until.isnot(None), UserMeta.banned_until <= now).all()
+            if expired:
+                ids = [m.player_id for m in expired]
+                for m in expired:
+                    m.banned_until = None
+                for f in db.query(UserFlag).filter(UserFlag.player_id.in_(ids)):
+                    f.banned = False
+                db.commit()
+        except Exception as e:
+            db.rollback()
+            print("auto-unban gagal:", e)
         try:
             rows = db.query(UserFlag).all()
             a = db.get(AppSetting, "announce")
@@ -118,6 +131,7 @@ def flags(db):
                           announce=(a.value if a and a.value else ""), pwchg={r.player_id for r in db.query(PwChange)},
                           mods={r.player_id for r in db.query(Role) if r.role == "mod"},
                           ccs={r.player_id for r in db.query(Role) if r.role == "cc"},
+                          resmis={r.player_id for r in db.query(Role) if r.role == "resmi"},
                           maint=bool(m_on and m_on.value == "1"), maint_text=(m_tx.value if m_tx else ""))
             if _cache["first"] is None:
                 _cache["first"] = db.query(func.min(User.id)).filter(User.player_id != OFFICIAL).scalar()
@@ -149,8 +163,17 @@ def is_cc(u):
     return u.player_id in _cache["ccs"]
 
 
+def is_resmi(u):
+    return u.player_id in _cache["resmis"]
+
+
 def is_staff(u):
-    return is_owner(u) or is_mod(u)
+    return is_owner(u) or is_mod(u) or is_resmi(u)
+
+
+def is_security(u):
+    """RESMI: title keamanan - khusus buka panel security/maintenance & ban berdurasi, selain hak staff biasa."""
+    return is_owner(u) or is_resmi(u)
 
 
 def badge_of(u):
@@ -250,8 +273,19 @@ def staff_only(f):
     @authed
     @wraps(f)
     def w(db, u, *a, **k):
-        if not (is_owner(u) or is_mod(u)):
-            return jsonify(error="Khusus owner atau moderator."), 403
+        if not is_staff(u):
+            return jsonify(error="Khusus owner, moderator, atau resmi."), 403
+        return f(db, u, *a, **k)
+    return w
+
+
+def security_only(f):
+    """RESMI + owner: panel security, maintenance, dan ban berdurasi."""
+    @authed
+    @wraps(f)
+    def w(db, u, *a, **k):
+        if not is_security(u):
+            return jsonify(error="Khusus owner atau resmi."), 403
         return f(db, u, *a, **k)
     return w
 
@@ -309,7 +343,7 @@ def prof(db, ids):
 
 def pub(u, pr, mine=False):
     d = pr.get(u.player_id, EMPTY)
-    o = {**u.public(), "verified": is_verified(u), "owner": is_owner(u), "mod": is_mod(u), "cc": is_cc(u), "badge": badge_of(u)}
+    o = {**u.public(), "verified": is_verified(u), "owner": is_owner(u), "mod": is_mod(u), "cc": is_cc(u), "resmi": is_resmi(u), "badge": badge_of(u)}
     if not mine:
         o.pop("birth_year", None)  # tahun lahir hanya terlihat oleh pemilik akun
     o["flag"] = d["country"] if (mine or d["show_flag"]) else ""  # bendera negara; pemiliknya boleh menyembunyikan dari orang lain
@@ -865,7 +899,7 @@ def target_user(db, u, pid, allow_self=False):
     t = db.query(User).filter_by(player_id=pid).first()
     if not t or t.player_id == OFFICIAL:
         return None, (jsonify(error="Pengguna tidak ditemukan."), 404)
-    if not allow_self and (is_owner(t) or t.id == u.id or (is_mod(t) and not is_owner(u))):
+    if not allow_self and (is_owner(t) or t.id == u.id or ((is_mod(t) or is_resmi(t)) and not is_owner(u))):
         return None, (jsonify(error="Akun owner tidak bisa dikenai tindakan ini."), 400)
     return t, None
 
@@ -925,12 +959,14 @@ def adm_users(db, u):
         xb = (meta.badge if meta else "") or ""
         mu = meta.muted_until if meta and meta.muted_until and meta.muted_until > now else None
         verified = flag.verified if flag and flag.verified is not None else is_verified(x)
-        xmod, xcc = roles.get(x.player_id) == "mod", roles.get(x.player_id) == "cc"
+        xmod, xcc, xresmi = roles.get(x.player_id) == "mod", roles.get(x.player_id) == "cc", roles.get(x.player_id) == "resmi"
+        bu = meta.banned_until if meta and meta.banned_until and meta.banned_until > now else None
         out.append({"player_id": x.player_id, "full_name": x.full_name, "created_at": iso(x.created_at), "last_seen": iso(ls),
                     "online": bool(ls and (now - ls).total_seconds() < 90), "verified": verified,
-                    "owner": is_owner(x), "mod": xmod, "cc": xcc, "badge": xb, "vb": visual_badge(xb, verified),
+                    "owner": is_owner(x), "mod": xmod, "cc": xcc, "resmi": xresmi, "badge": xb, "vb": visual_badge(xb, verified),
                     "red": xb == "red", "gray": xb == "gray", "yellow": xb == "yellow",
-                    "banned": bool(flag and flag.banned), "muted": bool(mu), "warns": (meta.warns if meta else 0) or 0,
+                    "banned": bool(flag and flag.banned), "banned_until": iso(bu) if bu else "",
+                    "muted": bool(mu), "warns": (meta.warns if meta else 0) or 0,
                     "country": (g.country if g else "") or "", "vpn": bool(g and g.vpn and is_owner(u)),
                     "email": mask_email(x.email), "pw": "••••••••"})
     return jsonify(users=out)
@@ -967,12 +1003,27 @@ def adm_verify(db, u, pid):
 @app.post("/api/admin/users/<pid>/block")
 @staff_only
 def adm_block(db, u, pid):
+    """Blokir permanen (tanpa "hours") atau sementara (jam/hari/minggu dikonversi ke jam di frontend,
+    dikirim sebagai "hours"). Buka blokir juga lewat sini (value=false) - sekalian hapus batas waktunya."""
     t, err = target_user(db, u, pid)
     if err:
         return err
-    val = bool((request.get_json(silent=True) or {}).get("value"))
+    d = request.get_json(silent=True) or {}
+    val = bool(d.get("value"))
+    hours = d.get("hours")
     set_flag(db, t.player_id, banned=val)
-    audit(db, u, "block" if val else "unblock", t.player_id, t.full_name)
+    m = db.get(UserMeta, t.player_id) or UserMeta(player_id=t.player_id)
+    if val and hours:
+        try:
+            hours = max(1, min(int(hours), 24 * 365))
+        except (TypeError, ValueError):
+            hours = None
+        m.banned_until = datetime.utcnow() + timedelta(hours=hours) if hours else None
+    else:
+        m.banned_until = None
+    db.add(m)
+    detail = t.full_name + (" (sementara, " + str(hours) + " jam)" if val and hours else " (permanen)" if val else "")
+    audit(db, u, "block" if val else "unblock", t.player_id, detail)
     db.commit()
     return jsonify(ok=True)
 
@@ -1011,7 +1062,7 @@ def adm_delete_room(db, u, rid):
 
 
 @app.get("/api/admin/security")
-@owner_only
+@security_only
 def adm_security(db, u):
     cs, cld = crypto_status(), cld_conf()
     turn = bool(os.getenv("METERED_API_KEY") or os.getenv("TURN_URL"))
@@ -1061,6 +1112,28 @@ def adm_cc(db, u, pid):
     elif cur and cur.role == "cc":
         db.delete(cur)
     audit(db, u, "cc_on" if on else "cc_off", t.player_id, t.full_name)
+    db.commit()
+    _cache["t"] = 0.0
+    return jsonify(ok=True)
+
+
+@app.post("/api/admin/users/<pid>/resmi")
+@owner_only
+def adm_resmi(db, u, pid):
+    """RESMI: title keamanan - buka panel security/maintenance & bisa ban berdurasi, selain hak staff biasa."""
+    t, err = target_user(db, u, pid)
+    if err:
+        return err
+    on = bool((request.get_json(silent=True) or {}).get("value"))
+    cur = db.get(Role, t.player_id)
+    if on:
+        if cur:
+            cur.role = "resmi"
+        else:
+            db.add(Role(player_id=t.player_id, role="resmi"))
+    elif cur and cur.role == "resmi":
+        db.delete(cur)
+    audit(db, u, "resmi_on" if on else "resmi_off", t.player_id, t.full_name)
     db.commit()
     _cache["t"] = 0.0
     return jsonify(ok=True)
@@ -1149,7 +1222,7 @@ def adm_banner(db, u):
 
 
 @app.post("/api/admin/maint")
-@owner_only
+@security_only
 def adm_maint(db, u):
     d = request.get_json(silent=True) or {}
     on = bool(d.get("on"))

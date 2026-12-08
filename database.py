@@ -58,6 +58,7 @@ class Message(Base):  # kind: 'text' = pesan, 'sig' = signaling panggilan WebRTC
 def init_db():
     Base.metadata.create_all(engine)
     _patch_audit_log()
+    _patch_column("user_meta", "banned_until", "TIMESTAMP")
 
 
 def _patch_audit_log():
@@ -66,19 +67,30 @@ def _patch_audit_log():
     jadi kolomnya hilang di sana dan setiap audit() gagal (ProgrammingError: column "ts" does
     not exist). Ini satu-satunya ALTER yang disengaja di proyek ini, dan aman: cuma menambah
     kolom yang hilang, tidak menyentuh data yang sudah ada, dan dicek dulu supaya tidak diulang."""
+    _patch_column("audit_log", "ts", "TIMESTAMP")
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_audit_log_ts ON audit_log (ts)"))
+    except Exception as e:
+        print("patch audit_log index gagal:", e)
+
+
+def _patch_column(table, col, sqltype):
+    """Tambah satu kolom yang hilang ke tabel yang sudah ada di production (model berubah setelah
+    tabelnya dibuat). Dicek dulu lewat inspect() supaya aman diulang-ulang dan tidak pernah
+    menyentuh data yang sudah ada - satu-satunya bentuk ALTER yang disengaja di proyek ini."""
     try:
         insp = inspect(engine)
-        if "audit_log" not in insp.get_table_names():
+        if table not in insp.get_table_names():
             return
-        cols = {c["name"] for c in insp.get_columns("audit_log")}
-        if "ts" in cols:
+        cols = {c["name"] for c in insp.get_columns(table)}
+        if col in cols:
             return
         with engine.begin() as conn:
-            conn.execute(text("ALTER TABLE audit_log ADD COLUMN ts TIMESTAMP"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_audit_log_ts ON audit_log (ts)"))
-        print("audit_log: kolom ts ditambahkan.")
+            conn.execute(text("ALTER TABLE %s ADD COLUMN %s %s" % (table, col, sqltype)))
+        print("%s: kolom %s ditambahkan." % (table, col))
     except Exception as e:
-        print("patch audit_log gagal:", e)
+        print("patch %s.%s gagal:" % (table, col), e)
 
 
 from sqlalchemy import Boolean
@@ -295,6 +307,7 @@ class UserMeta(Base):  # badge warna, peringatan, dan bisu sementara dari panel 
     badge = Column(String(8), default="")       # "", "red", "gray", "yellow"
     warns = Column(Integer, default=0)
     muted_until = Column(DateTime, nullable=True)
+    banned_until = Column(DateTime, nullable=True)  # ban sementara (jam/hari/minggu) - NULL + UserFlag.banned=True berarti permanen
 
 
 class AuditLog(Base):  # catatan tindakan admin

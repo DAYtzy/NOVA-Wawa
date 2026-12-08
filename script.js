@@ -290,7 +290,7 @@ async function initDashboard() {
     $("#pname").textContent = me.full_name; $("#pstat").textContent = me.status || "Belum ada status";
     $("#pid").textContent = me.player_id; $("#pyear").textContent = "Lahir " + me.birth_year;
     $("#pcover").style.backgroundImage = safeImg(me.cover) ? 'url("' + me.cover + '")' : "";
-    $("#pver").toggleAttribute("hidden", !me.badge); $("#pver").setAttribute("class", "ic seal" + (me.badge ? " " + me.badge : "")); $("#pown").hidden = !(me.owner || me.mod || me.cc); $("#pown").textContent = me.owner ? "OWNER" : me.mod ? "MOD" : "CC"; $("#pown").classList.toggle("cc", !me.owner && !me.mod && !!me.cc); $("#admbtn").hidden = !me.is_staff; $("#admtitle").textContent = me.is_owner ? "Panel Owner" : "Panel Moderator"; $("#admsub").textContent = me.is_owner ? "Kelola pengguna, banner, laporan, dan pengumuman" : "Tangani laporan, blokir pengguna, keluarkan anggota, dan kirim pengumuman"; $("#pvb").toggleAttribute("hidden", !me.badge); $("#pvb").style.color = { red: "#f4495f", gray: "#8d8da3", yellow: "#eab308", purple: "#a855f7", blue: "#2F9BFF" }[me.badge] || "#2F9BFF"; $("#copysub").textContent = me.player_id;
+    $("#pver").toggleAttribute("hidden", !me.badge); $("#pver").setAttribute("class", "ic seal" + (me.badge ? " " + me.badge : "")); $("#pown").hidden = !(me.owner || me.mod || me.cc || me.resmi); $("#pown").textContent = me.owner ? "OWNER" : me.mod ? "MOD" : me.resmi ? "RESMI" : "CC"; $("#pown").classList.toggle("cc", !me.owner && !me.mod && !me.resmi && !!me.cc); $("#admbtn").hidden = !me.is_staff; $("#admtitle").textContent = me.is_owner ? "Panel Owner" : me.resmi ? "Panel Resmi" : "Panel Moderator"; $("#admsub").textContent = me.is_owner ? "Kelola pengguna, banner, laporan, dan pengumuman" : me.resmi ? "Keamanan, status web, blokir sementara/permanen, dan keluarkan anggota" : "Tangani laporan, blokir pengguna, keluarkan anggota, dan kirim pengumuman"; $("#pvb").toggleAttribute("hidden", !me.badge); $("#pvb").style.color = { red: "#f4495f", gray: "#8d8da3", yellow: "#eab308", purple: "#a855f7", blue: "#2F9BFF" }[me.badge] || "#2F9BFF"; $("#copysub").textContent = me.player_id;
     $("#swpub").setAttribute("aria-checked", String(me.public !== false)); $("#storysub").textContent = VIS[me.story_vis || "all"]; $("#seensub").textContent = VIS[me.seen_vis || "all"]; $("#verifybtn").hidden = !(me.mail && !me.email_verified);
   }
   async function loadContacts() { st.contacts = (await api("/contacts")).contacts; render(); }
@@ -1952,19 +1952,20 @@ async function initDashboard() {
   const adm = { stats: null };
   const AUDIT = { block: "memblokir", unblock: "membuka blokir", verify_on: "memberi centang biru", verify_off: "mencabut centang biru", delete_user: "menghapus akun", delete_room: "menghapus grup/saluran",
     banner: "mengubah banner", announce: "mengirim pengumuman", rbadge_blue: "memberi centang biru ke grup/saluran", rbadge_yellow: "memberi centang emas ke grup/saluran", rbadge_off: "mencabut centang grup/saluran", maint_on: "menyalakan mode perawatan", maint_off: "mematikan mode perawatan", warn: "memberi peringatan", mute_on: "membisukan", mute_off: "membuka bisu", report_selesai: "menyelesaikan laporan", report_diabaikan: "mengabaikan laporan", mod_on: "menjadikan moderator", mod_off: "mencabut moderator", cc_on: "memberi gelar Co-Chief", cc_off: "mencabut gelar Co-Chief",
-    badge_red_on: "memberi centang merah", badge_red_off: "mencabut centang merah", badge_gray_on: "memberi centang abu-abu", badge_gray_off: "mencabut centang abu-abu", badge_yellow_on: "memberi centang kuning", badge_yellow_off: "mencabut centang kuning", kick_member: "mengeluarkan anggota" };
+    badge_red_on: "memberi centang merah", badge_red_off: "mencabut centang merah", badge_gray_on: "memberi centang abu-abu", badge_gray_off: "mencabut centang abu-abu", badge_yellow_on: "memberi centang kuning", badge_yellow_off: "mencabut centang kuning", kick_member: "mengeluarkan anggota", resmi_on: "memberi title Resmi", resmi_off: "mencabut title Resmi" };
   const BADGES = [["red", "merah"], ["gray", "abu-abu"], ["yellow", "kuning"]];
   const emptyLi = (t) => { const li = mk("li", t, "hint"); return li; };
   async function loadAdmin() {
     try {
       const q = $("#ausearch").value.trim();
-      const own = !!me.is_owner;
+      const own = !!me.is_owner, sec = own || !!me.resmi;
       document.querySelectorAll("#admin .own-only").forEach((e) => (e.hidden = !own));
-      $("#aintro").textContent = own ? "Kamu masuk sebagai owner. Semua tindakan di sini dicek ulang oleh server dan dicatat." : "Kamu masuk sebagai moderator. Kamu bisa menangani laporan, memblokir pengguna, mengeluarkan anggota grup/saluran, dan mengirim pengumuman. Tindakanmu dicatat.";
+      document.querySelectorAll("#admin .sec-only").forEach((e) => (e.hidden = !sec));
+      $("#aintro").textContent = own ? "Kamu masuk sebagai owner. Semua tindakan di sini dicek ulang oleh server dan dicatat." : me.resmi ? "Kamu masuk sebagai Resmi. Kamu bisa mengurus keamanan, menyalakan/mematikan web, memblokir pengguna (sementara/permanen), mengeluarkan anggota grup/saluran, dan mengirim pengumuman. Tindakanmu dicatat." : "Kamu masuk sebagai moderator. Kamu bisa menangani laporan, memblokir pengguna, mengeluarkan anggota grup/saluran, dan mengirim pengumuman. Tindakanmu dicatat.";
       const errLi = (why) => emptyLi("Gagal memuat" + (why ? ": " + why : "."));
       // allSettled dipakai (bukan Promise.all) supaya satu bagian yang gagal tidak membuat SEMUA bagian panel kosong
       const [s, u, rp, r, sc, lg] = await Promise.allSettled([api("/admin/stats"), api("/admin/users?q=" + encodeURIComponent(q)), api("/admin/reports"),
-        api("/admin/rooms?q=" + encodeURIComponent($("#arsearch").value.trim())), own ? api("/admin/security") : Promise.resolve({ items: [] }), own ? api("/admin/audit") : Promise.resolve({ log: [] })]);
+        api("/admin/rooms?q=" + encodeURIComponent($("#arsearch").value.trim())), sec ? api("/admin/security") : Promise.resolve({ items: [] }), own ? api("/admin/audit") : Promise.resolve({ log: [] })]);
       if (s.status === "fulfilled") {
         adm.stats = s.value;
         $("#amstate").textContent = s.value.maint ? "Mode perawatan AKTIF: " + s.value.maint : "Mode perawatan mati. Pengguna biasa bisa memakai aplikasi.";
@@ -1987,7 +1988,7 @@ async function initDashboard() {
       if (sc.status === "fulfilled") $("#asec").replaceChildren(...sc.value.items.map((x) => { const li = mk("li", null, "sitem " + (x.ok ? "ok" : "bad")); li.append(mk("b", (x.ok ? "✓ " : "✗ ") + x.name), mk("small", x.note)); return li; }));
       else $("#asec").replaceChildren(errLi(sc.reason && sc.reason.message));
       if (u.status === "fulfilled") $("#ausers").replaceChildren(...(u.value.users.length ? u.value.users.map((x) => row(null, x.full_name, x.player_id + " · daftar " + dshort(x.created_at) + " · " + (x.online ? "online" : ago(x.last_seen)),
-        () => userActions(x), { vb: x.vb, tag: x.owner ? "OWNER" : x.mod ? "MOD" : x.cc ? "CC" : "", badge: x.banned ? "BLOKIR" : "", online: x.online })) : [emptyLi("Tidak ada pengguna yang cocok.")]));
+        () => userActions(x), { vb: x.vb, tag: x.owner ? "OWNER" : x.mod ? "MOD" : x.resmi ? "RESMI" : x.cc ? "CC" : "", badge: x.banned ? "BLOKIR" : "", online: x.online })) : [emptyLi("Tidak ada pengguna yang cocok.")]));
       else $("#ausers").replaceChildren(errLi(u.reason && u.reason.message));
       if (r.status === "fulfilled") $("#arooms").replaceChildren(...(r.value.rooms.length ? r.value.rooms.map((x) => row(null, x.name, (x.kind === "group" ? "Grup" : "Saluran") + " · " + x.count + " anggota · oleh " + x.owner, () => roomActions(x), { vb: x.bdg, tag: RB[x.bdg] || "", avEl: chAv(x.kind) })) : [emptyLi($("#arsearch").value.trim() ? "Tidak ada yang cocok." : "Belum ada grup atau saluran.")]));
       else $("#arooms").replaceChildren(errLi(r.reason && r.reason.message));
@@ -2008,12 +2009,13 @@ async function initDashboard() {
   }
   $("#amon").onclick = () => setMaint(true); $("#amoff").onclick = () => setMaint(false);
   async function userActions(x) {
-    const r = await dialog({ title: x.full_name, desc: "ID " + x.player_id + (x.banned ? " · sedang diblokir" : "") + (x.email ? " · " + x.email : "") + (x.pw ? " · sandi " + x.pw : ""), ok: null, actions: [
+    const r = await dialog({ title: x.full_name, desc: "ID " + x.player_id + (x.banned ? x.banned_until ? " · diblokir sampai " + fmt(x.banned_until) : " · diblokir permanen" : "") + (x.email ? " · " + x.email : "") + (x.pw ? " · sandi " + x.pw : ""), ok: null, actions: [
       ...(me.is_owner ? [{ key: "verify", label: x.verified ? "Cabut centang biru" : "Beri centang biru" },
         ...BADGES.map(([c, l]) => ({ key: "badge_" + c, label: (x[c] ? "Cabut centang " : "Beri centang ") + l }))] : []),
       ...(x.owner || (!me.is_owner && x.mod) ? [] : [{ key: "warn", label: "Beri peringatan" + (x.warns ? " (sudah " + x.warns + ")" : "") }, { key: "mute", label: x.muted ? "Buka bisu" : "Bisukan" }]),
       ...(x.owner || (!me.is_owner && x.mod) ? [] : [{ key: "block", label: x.banned ? "Buka blokir" : "Blokir akun" }]),
-      ...(me.is_owner && !x.owner ? [{ key: "mod", label: x.mod ? "Cabut peran moderator" : "Jadikan moderator" }, { key: "cc", label: x.cc ? "Cabut gelar Co-Chief" : "Jadikan Co-Chief" }, { key: "delete", label: "Hapus akun", danger: true }] : [])] });
+      ...(me.is_owner && !x.owner ? [{ key: "mod", label: x.mod ? "Cabut peran moderator" : "Jadikan moderator" }, { key: "cc", label: x.cc ? "Cabut gelar Co-Chief" : "Jadikan Co-Chief" },
+        { key: "resmi", label: x.resmi ? "Cabut title Resmi" : "Jadikan Resmi" }, { key: "delete", label: "Hapus akun", danger: true }] : [])] });
     if (!r) return;
     try {
       if (r.action === "verify") await api("/admin/users/" + x.player_id + "/verify", { method: "POST", body: JSON.stringify({ value: !x.verified }) });
@@ -2035,16 +2037,27 @@ async function initDashboard() {
         await api("/admin/users/" + x.player_id + "/mute", { method: "POST", body: JSON.stringify({ minutes: mins }) });
       }
       else if (r.action === "mod") {
-        if (!x.mod && !(await dialog({ title: "Jadikan " + x.full_name + " moderator?", desc: "Moderator bisa menangani laporan, memblokir pengguna, mengeluarkan anggota dari grup/saluran yang melanggar aturan, dan mengirim pengumuman ke semua pengguna. Dia tidak bisa menghapus akun atau mengubah pengaturan server. Semua tindakannya dicatat." + (x.cc ? " Ini akan mencabut gelar Co-Chief-nya." : ""), ok: "Jadikan moderator" }))) return;
+        if (!x.mod && !(await dialog({ title: "Jadikan " + x.full_name + " moderator?", desc: "Moderator bisa menangani laporan, memblokir pengguna, mengeluarkan anggota dari grup/saluran yang melanggar aturan, dan mengirim pengumuman ke semua pengguna. Dia tidak bisa menghapus akun atau mengubah pengaturan server. Semua tindakannya dicatat." + (x.cc ? " Ini akan mencabut gelar Co-Chief-nya." : "") + (x.resmi ? " Ini akan mencabut title Resmi-nya." : ""), ok: "Jadikan moderator" }))) return;
         await api("/admin/users/" + x.player_id + "/role", { method: "POST", body: JSON.stringify({ value: !x.mod }) });
       }
       else if (r.action === "cc") {
-        if (!x.cc && !(await dialog({ title: "Jadikan " + x.full_name + " Co-Chief?", desc: "Co-Chief cuma gelar/titel — tidak menambah kewenangan apa pun." + (x.mod ? " Ini akan mencabut peran moderator-nya." : ""), ok: "Jadikan Co-Chief" }))) return;
+        if (!x.cc && !(await dialog({ title: "Jadikan " + x.full_name + " Co-Chief?", desc: "Co-Chief cuma gelar/titel — tidak menambah kewenangan apa pun." + (x.mod ? " Ini akan mencabut peran moderator-nya." : "") + (x.resmi ? " Ini akan mencabut title Resmi-nya." : ""), ok: "Jadikan Co-Chief" }))) return;
         await api("/admin/users/" + x.player_id + "/cc", { method: "POST", body: JSON.stringify({ value: !x.cc }) });
       }
+      else if (r.action === "resmi") {
+        if (!x.resmi && !(await dialog({ title: "Jadikan " + x.full_name + " Resmi?", desc: "Resmi ngurus keamanan: buka panel security & matikan/nyalakan web, lihat siapa yang online, blokir sementara/permanen, dan keluarkan anggota dari grup/saluran mana pun. Semua tindakannya dicatat." + (x.mod ? " Ini akan mencabut peran moderator-nya." : "") + (x.cc ? " Ini akan mencabut gelar Co-Chief-nya." : ""), ok: "Jadikan Resmi" }))) return;
+        await api("/admin/users/" + x.player_id + "/resmi", { method: "POST", body: JSON.stringify({ value: !x.resmi }) });
+      }
       else if (r.action === "block") {
-        if (!x.banned && !(await dialog({ title: "Blokir " + x.full_name + "?", desc: "Dia langsung tidak bisa masuk atau memakai aplikasi sampai blokirnya dibuka.", ok: "Blokir" }))) return;
-        await api("/admin/users/" + x.player_id + "/block", { method: "POST", body: JSON.stringify({ value: !x.banned }) });
+        if (x.banned) {
+          if (!(await dialog({ title: "Buka blokir " + x.full_name + "?", ok: "Buka blokir" }))) return;
+          await api("/admin/users/" + x.player_id + "/block", { method: "POST", body: JSON.stringify({ value: false }) });
+        } else {
+          const b = await dialog({ title: "Blokir " + x.full_name, desc: "Pilih lama blokirnya. Setelah waktunya habis, blokir sementara otomatis kebuka sendiri.", ok: null,
+            actions: [{ key: "3", label: "3 jam" }, { key: "24", label: "1 hari" }, { key: "168", label: "1 minggu" }, { key: "720", label: "1 bulan" }, { key: "0", label: "Permanen", danger: true }] });
+          if (!b) return;
+          await api("/admin/users/" + x.player_id + "/block", { method: "POST", body: JSON.stringify({ value: true, hours: b.action === "0" ? null : +b.action }) });
+        }
       } else if (r.action === "delete") {
         if (!(await dialog({ title: "Hapus akun " + x.full_name + "?", desc: "Akun, semua pesan, kontak, story, serta grup dan saluran miliknya dihapus permanen. Tidak bisa dibatalkan.", ok: "Hapus permanen" }))) return;
         await api("/admin/users/" + x.player_id, { method: "DELETE" });
