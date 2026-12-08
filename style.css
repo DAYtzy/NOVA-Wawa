@@ -200,7 +200,7 @@ main{max-width:640px;margin:0 auto;padding:1rem 1rem 8rem}
 [data-nav="glass"] .nav button{position:relative;z-index:1;opacity:.62;transition:opacity .25s}
 [data-nav="glass"] .nav button.on{opacity:1}
 [data-nav="glass"] .nav .on{background:none;box-shadow:none}
-[data-nav="glass"] .nav-ind{display:block;position:absolute;top:.3rem;bottom:.3rem;left:0;width:25%;border-radius:999px;background:color-mix(in srgb,var(--y) 30%,transparent);border:1px solid color-mix(in srgb,#fff 45%,var(--y) 25%);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 55%,transparent),0 2px 12px color-mix(in srgb,var(--y) 45%,transparent);transition:transform .5s cubic-bezier(.2,1.4,.3,1),width .5s cubic-bezier(.2,1.4,.3,1);pointer-events:none;z-index:0}
+[data-nav="glass"] .nav-ind{display:block;position:absolute;top:.3rem;bottom:.3rem;left:0;width:25%;border-radius:999px;background:color-mix(in srgb,var(--y) 30%,transparent);border:1px solid color-mix(in srgb,#fff 45%,var(--y) 25%);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 55%,transparent),0 2px 12px color-mix(in srgb,var(--y) 45%,transparent);transition-property:transform,width;transition-timing-function:cubic-bezier(.22,1.4,.3,1);pointer-events:none;z-index:0}
 /* story viewer */
 .sv{position:fixed;inset:0;z-index:11;background:#000;display:flex;flex-direction:column}
 .svbar{display:flex;gap:.6rem;align-items:center;background:var(--y);border-bottom:1px solid var(--bd);padding:.6rem;font-weight:700}

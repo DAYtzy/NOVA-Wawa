@@ -1484,8 +1484,25 @@ async function initDashboard() {
     if (!ind || !nav || document.documentElement.getAttribute("data-nav") !== "glass") return;
     const on = nav.querySelector("button.on");
     if (!on) return;
-    ind.style.width = on.offsetWidth + "px";
-    ind.style.transform = "translateX(" + on.offsetLeft + "px)";
+    const newX = on.offsetLeft, newW = on.offsetWidth, curX = ind._x, curW = ind._w;
+    if (curX == null || (curX === newX && curW === newW)) {
+      ind.style.transitionDuration = "0s";
+      ind.style.transform = "translateX(" + newX + "px)";
+      ind.style.width = newW + "px";
+    } else {
+      // fase 1: blob meregang nutupin posisi lama+baru sekaligus (efek "meleyot" kaca cair)
+      const x1 = Math.min(curX, newX), w1 = Math.max(curX + curW, newX + newW) - x1;
+      ind.style.transitionDuration = ".12s";
+      ind.style.transform = "translateX(" + x1 + "px)";
+      ind.style.width = w1 + "px";
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        // fase 2: mengerut balik jadi satu bubble pas di tab baru
+        ind.style.transitionDuration = ".42s";
+        ind.style.transform = "translateX(" + newX + "px)";
+        ind.style.width = newW + "px";
+      }));
+    }
+    ind._x = newX; ind._w = newW;
   }
   function applyNavStyle(id) {
     if (id === "glass") document.documentElement.setAttribute("data-nav", "glass"); else document.documentElement.removeAttribute("data-nav");
