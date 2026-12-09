@@ -607,3 +607,29 @@ body[data-page="landing"],body[data-page="about"]{background:var(--l-bg);color:#
 .tsw-dot i:first-child{top:0}
 .tsw-dot i:last-child{bottom:0}
 .tsw-cus{display:grid;place-items:center;background:repeating-linear-gradient(45deg,#fff,#fff 4px,#eee 4px,#eee 8px);font-size:1.3rem;font-weight:700}
+
+/* desktop/laptop: app dibingkai jadi satu jendela di tengah, bukan strip HP ngambang di layar kosong */
+@media (min-width:900px){
+  body[data-page="dashboard"]{
+    --shell:min(1180px,100vw);--listw:380px;--edge:color-mix(in srgb,var(--ink) 18%,var(--bd));
+    min-height:100vh;background-color:var(--bg);background-attachment:fixed,fixed;
+    background-image:radial-gradient(1200px 640px at 50% -10%,color-mix(in srgb,var(--y) 13%,transparent),transparent 65%),
+      radial-gradient(color-mix(in srgb,var(--ink) 6%,transparent) 1.6px,transparent 1.8px);
+    background-size:100% 100%,28px 28px
+  }
+  body[data-page="dashboard"] #top{max-width:var(--shell);margin:0 auto;border-left:1px solid var(--edge);border-right:1px solid var(--edge)}
+  body[data-page="dashboard"] main{max-width:var(--shell);margin:0 auto;min-height:calc(100dvh - 57px);border-left:1px solid var(--edge);border-right:1px solid var(--edge);box-shadow:0 36px 90px -26px var(--shadow),0 0 0 1px color-mix(in srgb,var(--ink) 6%,transparent);position:relative}
+  body[data-page="dashboard"] #room{max-width:var(--shell);margin:0 auto;border-left:1px solid var(--edge);border-right:1px solid var(--edge)}
+  body[data-page="dashboard"] .nav{left:calc(50vw - var(--shell)/2);right:auto;width:var(--shell)}
+  body[data-page="dashboard"][data-nav="glass"] .nav{left:calc(50vw - var(--shell)/2 + 1.1rem);right:auto;width:calc(var(--shell) - 2.2rem)}
+  body[data-page="dashboard"] .fab{right:calc(50vw - var(--shell)/2 + 1rem)}
+  body[data-page="dashboard"] .fab.t{right:calc(50vw - var(--shell)/2 + 1.3rem)}
+
+  /* chat dibuka: daftar tetap keliatan di kiri, percakapan di kanan - layar kebelah dua kayak app chat desktop */
+  body[data-page="dashboard"]:has(#room:not([hidden])) #top{display:none}
+  body[data-page="dashboard"]:has(#room:not([hidden])) main{position:fixed;top:0;bottom:0;left:calc(50vw - var(--shell)/2);width:var(--listw);max-width:var(--listw);margin:0;overflow:auto;box-shadow:none;border-right:1px solid var(--edge)}
+  body[data-page="dashboard"]:has(#room:not([hidden])) #room{position:fixed;top:0;bottom:4.6rem;left:calc(50vw - var(--shell)/2 + var(--listw));right:calc(50vw - var(--shell)/2);max-width:none;width:auto;margin:0;z-index:2}
+  body[data-page="dashboard"]:has(#room:not([hidden])) .nav{z-index:3}
+  body[data-page="dashboard"]:has(#room:not([hidden])) .fab{right:auto;left:calc(50vw - var(--shell)/2 + var(--listw) - 76px)}
+  body[data-page="dashboard"]:has(#room:not([hidden])) .fab.t{right:auto;left:calc(50vw - var(--shell)/2 + var(--listw) - 86px)}
+}
