@@ -627,7 +627,11 @@ body[data-page="landing"],body[data-page="about"]{background:var(--l-bg);color:#
 
   /* header + isi mulai sesudah rail, penuh sampai tepi layar */
   body[data-page="dashboard"] #top{position:fixed;top:0;left:var(--railw);right:0;max-width:none;margin:0;border:0;border-bottom:1px solid var(--bd);z-index:2}
-  body[data-page="dashboard"] main{position:fixed;top:57px;left:var(--railw);right:0;bottom:0;max-width:none;margin:0;border:0;box-shadow:none;overflow:auto;background:var(--bg)}
+  body[data-page="dashboard"] main{position:fixed;top:57px;left:var(--railw);right:0;bottom:0;max-width:none;margin:0;border:0;box-shadow:none;overflow:auto;background:var(--bg);scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--ink) 22%,transparent) transparent}
+  body[data-page="dashboard"] main::-webkit-scrollbar{width:7px}
+  body[data-page="dashboard"] main::-webkit-scrollbar-track{background:transparent}
+  body[data-page="dashboard"] main::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--ink) 20%,transparent);border-radius:999px}
+  body[data-page="dashboard"] main::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--ink) 34%,transparent)}
   body[data-page="dashboard"] #room{position:fixed;top:0;left:var(--railw);right:0;bottom:0;max-width:none;margin:0;border:0}
   body[data-page="dashboard"] .fab{right:1.3rem}
   body[data-page="dashboard"] .fab.t{right:1.6rem}
@@ -636,13 +640,22 @@ body[data-page="landing"],body[data-page="about"]{background:var(--l-bg);color:#
   body[data-page="dashboard"] #top:has(~ main > #home:not([hidden])){right:auto;width:var(--listw);border-right:1px solid var(--bd)}
   body[data-page="dashboard"] main:has(> #home:not([hidden])){right:auto;width:var(--listw);border-right:1px solid var(--bd)}
 
-  /* gak ada chat kebuka: sisi kanan tampil wordmark tenang, bukan nganga kosong */
-  body[data-page="dashboard"]:has(main > #home:not([hidden])):not(:has(#room:not([hidden])))::after{
-    content:"NOVA WAWA";position:fixed;top:57px;left:calc(var(--railw) + var(--listw));right:0;bottom:0;
-    display:flex;align-items:center;justify-content:center;
-    color:color-mix(in srgb,var(--mut) 65%,transparent);font:800 1.6rem "Space Grotesk",sans-serif;letter-spacing:.18em;
+  /* gak ada chat kebuka: sisi kanan tampil sapaan tenang, bukan nganga kosong */
+  body[data-page="dashboard"]:has(main > #home:not([hidden])):not(:has(#room:not([hidden])))::before{
+    content:"";position:fixed;top:57px;left:calc(var(--railw) + var(--listw));right:0;bottom:0;
     background:var(--bg);pointer-events:none;z-index:0
   }
+  body[data-page="dashboard"]:has(main > #home:not([hidden])):not(:has(#room:not([hidden])))::after{
+    content:"NOVA WAWA";position:fixed;top:calc(50% - 1.1rem);left:calc(var(--railw) + var(--listw));right:0;
+    text-align:center;color:color-mix(in srgb,var(--mut) 70%,transparent);
+    font:800 1.5rem "Space Grotesk",sans-serif;letter-spacing:.16em;pointer-events:none;z-index:1
+  }
+  body[data-page="dashboard"] main:has(> #home:not([hidden]))::after{
+    content:"Pilih chat buat mulai ngobrol";position:fixed;top:calc(50% + 1.1rem);left:calc(var(--railw) + var(--listw));right:0;
+    text-align:center;color:color-mix(in srgb,var(--mut) 48%,transparent);font:.85rem var(--font,inherit);
+    letter-spacing:.02em;pointer-events:none;z-index:1
+  }
+  body[data-page="dashboard"]:has(#room:not([hidden])) main:has(> #home:not([hidden]))::after{content:none}
 
   /* chat dibuka: daftar tetap di kiri (sempit), percakapan ngisi sisanya - kebelah dua kayak WA Web */
   body[data-page="dashboard"]:has(#room:not([hidden])) #top{display:none}
