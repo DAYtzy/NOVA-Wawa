@@ -608,28 +608,49 @@ body[data-page="landing"],body[data-page="about"]{background:var(--l-bg);color:#
 .tsw-dot i:last-child{bottom:0}
 .tsw-cus{display:grid;place-items:center;background:repeating-linear-gradient(45deg,#fff,#fff 4px,#eee 4px,#eee 8px);font-size:1.3rem;font-weight:700}
 
-/* desktop/laptop: app dibingkai jadi satu jendela di tengah, bukan strip HP ngambang di layar kosong */
+/* desktop/laptop: layout ala WA Web - rail ikon kiri, daftar chat nempel, sisanya full buat percakapan */
 @media (min-width:900px){
-  body[data-page="dashboard"]{
-    --shell:min(1180px,100vw);--listw:380px;--edge:color-mix(in srgb,var(--ink) 18%,var(--bd));
-    min-height:100vh;background-color:var(--bg);background-attachment:fixed,fixed;
-    background-image:radial-gradient(1200px 640px at 50% -10%,color-mix(in srgb,var(--y) 13%,transparent),transparent 65%),
-      radial-gradient(color-mix(in srgb,var(--ink) 6%,transparent) 1.6px,transparent 1.8px);
-    background-size:100% 100%,28px 28px
-  }
-  body[data-page="dashboard"] #top{max-width:var(--shell);margin:0 auto;border-left:1px solid var(--edge);border-right:1px solid var(--edge)}
-  body[data-page="dashboard"] main{max-width:var(--shell);margin:0 auto;min-height:calc(100dvh - 57px);border-left:1px solid var(--edge);border-right:1px solid var(--edge);box-shadow:0 36px 90px -26px var(--shadow),0 0 0 1px color-mix(in srgb,var(--ink) 6%,transparent);position:relative}
-  body[data-page="dashboard"] #room{max-width:var(--shell);margin:0 auto;border-left:1px solid var(--edge);border-right:1px solid var(--edge)}
-  body[data-page="dashboard"] .nav{left:calc(50vw - var(--shell)/2);right:auto;width:var(--shell)}
-  body[data-page="dashboard"][data-nav="glass"] .nav{left:calc(50vw - var(--shell)/2 + 1.1rem);right:auto;width:calc(var(--shell) - 2.2rem)}
-  body[data-page="dashboard"] .fab{right:calc(50vw - var(--shell)/2 + 1rem)}
-  body[data-page="dashboard"] .fab.t{right:calc(50vw - var(--shell)/2 + 1.3rem)}
+  body[data-page="dashboard"]{--railw:74px;--listw:400px}
 
-  /* chat dibuka: daftar tetap keliatan di kiri, percakapan di kanan - layar kebelah dua kayak app chat desktop */
+  /* rail ikon vertikal gantiin tab bar bawah */
+  body[data-page="dashboard"] .nav{
+    position:fixed;inset:0 auto 0 0;width:var(--railw);z-index:3;
+    display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:.3rem;
+    padding:1.2rem .35rem;background:var(--card);color:var(--card-ink);
+    border:0;border-right:1px solid var(--bd);border-radius:0;box-shadow:none;
+    backdrop-filter:none;-webkit-backdrop-filter:none;transition:none
+  }
+  body[data-page="dashboard"] .nav button{flex:none;padding:.85rem .1rem;border-radius:var(--r-sm)}
+  body[data-page="dashboard"] .nav button span{display:none}
+  body[data-page="dashboard"] .nav .ic{width:1.55em;height:1.55em}
+  body[data-page="dashboard"] .nav-ind{display:none!important}
+
+  /* header + isi mulai sesudah rail, penuh sampai tepi layar */
+  body[data-page="dashboard"] #top{position:fixed;top:0;left:var(--railw);right:0;max-width:none;margin:0;border:0;border-bottom:1px solid var(--bd);z-index:2}
+  body[data-page="dashboard"] main{position:fixed;top:57px;left:var(--railw);right:0;bottom:0;max-width:none;margin:0;border:0;box-shadow:none;overflow:auto;background:var(--bg)}
+  body[data-page="dashboard"] #room{position:fixed;top:0;left:var(--railw);right:0;bottom:0;max-width:none;margin:0;border:0}
+  body[data-page="dashboard"] .fab{right:1.3rem}
+  body[data-page="dashboard"] .fab.t{right:1.6rem}
+
+  /* tab Chat: daftar jadi sidebar sempit ala WA, bukan full-width */
+  body[data-page="dashboard"] #top:has(~ main > #home:not([hidden])){right:auto;width:var(--listw);border-right:1px solid var(--bd)}
+  body[data-page="dashboard"] main:has(> #home:not([hidden])){right:auto;width:var(--listw);border-right:1px solid var(--bd)}
+
+  /* gak ada chat kebuka: sisi kanan tampil wordmark tenang, bukan nganga kosong */
+  body[data-page="dashboard"]:has(main > #home:not([hidden])):not(:has(#room:not([hidden])))::after{
+    content:"NOVA WAWA";position:fixed;top:57px;left:calc(var(--railw) + var(--listw));right:0;bottom:0;
+    display:flex;align-items:center;justify-content:center;
+    color:color-mix(in srgb,var(--mut) 65%,transparent);font:800 1.6rem "Space Grotesk",sans-serif;letter-spacing:.18em;
+    background:var(--bg);pointer-events:none;z-index:0
+  }
+
+  /* chat dibuka: daftar tetap di kiri (sempit), percakapan ngisi sisanya - kebelah dua kayak WA Web */
   body[data-page="dashboard"]:has(#room:not([hidden])) #top{display:none}
-  body[data-page="dashboard"]:has(#room:not([hidden])) main{position:fixed;top:0;bottom:0;left:calc(50vw - var(--shell)/2);width:var(--listw);max-width:var(--listw);margin:0;overflow:auto;box-shadow:none;border-right:1px solid var(--edge)}
-  body[data-page="dashboard"]:has(#room:not([hidden])) #room{position:fixed;top:0;bottom:4.6rem;left:calc(50vw - var(--shell)/2 + var(--listw));right:calc(50vw - var(--shell)/2);max-width:none;width:auto;margin:0;z-index:2}
-  body[data-page="dashboard"]:has(#room:not([hidden])) .nav{z-index:3}
-  body[data-page="dashboard"]:has(#room:not([hidden])) .fab{right:auto;left:calc(50vw - var(--shell)/2 + var(--listw) - 76px)}
-  body[data-page="dashboard"]:has(#room:not([hidden])) .fab.t{right:auto;left:calc(50vw - var(--shell)/2 + var(--listw) - 86px)}
+  body[data-page="dashboard"]:has(#room:not([hidden])) main{top:0;right:auto;width:var(--listw);border-right:1px solid var(--bd)}
+  body[data-page="dashboard"]:has(#room:not([hidden])) #room{left:calc(var(--railw) + var(--listw))}
+
+  body[data-page="dashboard"]:has(main > #home:not([hidden])) .fab,
+  body[data-page="dashboard"]:has(#room:not([hidden])) .fab{right:auto;left:calc(var(--railw) + var(--listw) - 76px)}
+  body[data-page="dashboard"]:has(main > #home:not([hidden])) .fab.t,
+  body[data-page="dashboard"]:has(#room:not([hidden])) .fab.t{right:auto;left:calc(var(--railw) + var(--listw) - 86px)}
 }
