@@ -787,7 +787,7 @@ async function initDashboard() {
   const SK = "nova_stickers";
   const mySt = () => { try { return JSON.parse(localStorage.getItem(SK) || "[]"); } catch { return []; } };
   const saveMySt = (a) => { try { localStorage.setItem(SK, JSON.stringify(a.slice(0, 30))); return true; } catch { toast("Penyimpanan penuh. Hapus stiker lama dulu."); return false; } };
-  const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+  const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("Gambar tidak bisa dimuat")); i.src = src; });
   const pickFile = () => new Promise((res) => { const f = $("#pick"); f.value = ""; f.onchange = () => f.files[0] && res(f.files[0]); f.click(); });
   const exportJpg = (c, lim) => {
     let q = 0.85, out = c.toDataURL("image/jpeg", q);
@@ -1033,7 +1033,7 @@ async function initDashboard() {
       render();
     } catch (err) {
       if (el) { const t = el.querySelector(".tk"); if (t) t.replaceWith(ic("x", "tk fail")); const pr = el.querySelector(".mprog"); if (pr) pr.remove(); }
-      toast("Gagal mengirim: " + err.message);
+      toast("Gagal mengirim: " + ((err && err.message) || "Terjadi kesalahan, coba lagi"));
     }
   }
 
