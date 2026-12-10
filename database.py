@@ -59,6 +59,7 @@ def init_db():
     Base.metadata.create_all(engine)
     _patch_audit_log()
     _patch_column("user_meta", "banned_until", "TIMESTAMP")
+    _patch_column("rooms", "badge", "VARCHAR(8)")
 
 
 def _patch_audit_log():
@@ -119,6 +120,7 @@ class Room(Base):  # grup atau saluran; pesannya disimpan di messages dengan to_
     name = Column(String(60), nullable=False)
     about = Column(String(200), default="")
     owner = Column(String(12), nullable=False)
+    badge = Column(String(8), default="")  # centang grup/saluran: "blue" (resmi) atau "yellow" (pilihan), "" = tidak ada
 
 
 class RoomMember(Base):

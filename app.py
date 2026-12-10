@@ -1047,7 +1047,7 @@ def adm_rooms(db, u):
     rooms = db.query(Room).order_by(Room.id.desc()).limit(100).all()
     cnt = {rid: n for rid, n in db.query(RoomMember.room_id, func.count(RoomMember.id)).group_by(RoomMember.room_id)}
     names = {x.player_id: x.full_name for x in db.query(User).filter(User.player_id.in_([r.owner for r in rooms]))}
-    return jsonify(rooms=[{"id": r.id, "kind": r.kind, "name": r.name, "owner": names.get(r.owner, r.owner), "count": cnt.get(r.id, 0)} for r in rooms])
+    return jsonify(rooms=[{"id": r.id, "kind": r.kind, "name": r.name, "owner": names.get(r.owner, r.owner), "count": cnt.get(r.id, 0), "bdg": r.badge or ""} for r in rooms])
 
 
 @app.delete("/api/admin/rooms/<int:rid>")
@@ -1057,6 +1057,22 @@ def adm_delete_room(db, u, rid):
         return jsonify(error="Tidak ditemukan."), 404
     audit(db, u, "hapus_ruang", "R-%d" % rid, db.get(Room, rid).name)
     purge_room(db, rid)
+    db.commit()
+    return jsonify(ok=True)
+
+
+@app.post("/api/admin/rooms/<int:rid>/badge")
+@staff_only
+def adm_room_badge(db, u, rid):
+    """Centang grup/saluran: "blue" (resmi) atau "yellow" (pilihan). Beda dari centang akun pengguna."""
+    r = db.get(Room, rid)
+    if not r:
+        return jsonify(error="Tidak ditemukan."), 404
+    color = (request.get_json(silent=True) or {}).get("color") or ""
+    if color not in ("blue", "yellow", ""):
+        return jsonify(error="Warna tidak dikenali."), 400
+    r.badge = color
+    audit(db, u, "rbadge_" + (color or "off"), "R-%d" % r.id, r.name)
     db.commit()
     return jsonify(ok=True)
 
@@ -2208,7 +2224,7 @@ def rooms_get(db, u):
     cnt = dict(db.query(RoomMember.room_id, func.count(RoomMember.id)).group_by(RoomMember.room_id).all())
     av = {x.room_id: x.avatar for x in db.query(RoomExt).filter(RoomExt.room_id.in_(list(mine)))} if mine else {}
     return jsonify(rooms=[{"id": r.id, "kind": r.kind, "name": r.name, "about": r.about, "owner": r.owner,
-                           "count": cnt.get(r.id, 0), "joined": r.id in mine, "avatar": av.get(r.id, "")}
+                           "count": cnt.get(r.id, 0), "joined": r.id in mine, "avatar": av.get(r.id, ""), "bdg": r.badge or ""}
                           for r in db.query(Room).order_by(Room.id.desc()) if r.kind == "channel" or r.id in mine])
 
 
