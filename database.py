@@ -60,6 +60,7 @@ def init_db():
     _patch_audit_log()
     _patch_column("user_meta", "banned_until", "TIMESTAMP")
     _patch_column("rooms", "badge", "VARCHAR(8)")
+    _patch_column("priv_pref", "msg_vis", "VARCHAR(8)")
 
 
 def _patch_audit_log():
@@ -221,6 +222,7 @@ class PrivPref(Base):  # siapa yang boleh melihat story dan terakhir dilihat: al
     player_id = Column(String(12), primary_key=True)
     story_vis = Column(String(8), default="all")
     seen_vis = Column(String(8), default="all")
+    msg_vis = Column(String(8), default="all")  # siapa yang boleh mengirim pesan: all | contacts
 
 
 class Report(Base):  # laporan pengguna

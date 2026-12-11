@@ -177,6 +177,7 @@ async function initDashboard() {
   const saved = (p) => !!contact(p);
   const OFFICIAL = "NOVA";
   const VIS = { all: "Semua yang menyimpan ID-ku", mutual: "Hanya kontak yang juga kusimpan", none: "Tidak ada" };
+  const MSG_VIS = { all: "Semua orang yang punya ID-ku", contacts: "Hanya yang ID-nya sudah kusimpan" };
   const nameOf = (p) => (p === me.player_id ? me.full_name : p === OFFICIAL ? "NOVA WAWA" : isRoom(p) ? (roomOf(p) || { name: "Grup" }).name : (contact(p) || { full_name: p }).full_name);
   const imgOf = (p) => (p === me.player_id ? me.avatar : p === OFFICIAL ? "logo.png" : (contact(p) || {}).avatar);
   const fmt = (t) => new Date(t).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -291,7 +292,7 @@ async function initDashboard() {
     $("#pid").textContent = me.player_id; $("#pyear").textContent = "Lahir " + me.birth_year;
     $("#pcover").style.backgroundImage = safeImg(me.cover) ? 'url("' + me.cover + '")' : "";
     $("#pver").toggleAttribute("hidden", !me.badge); $("#pver").setAttribute("class", "ic seal" + (me.badge ? " " + me.badge : "")); $("#pown").hidden = !(me.owner || me.mod || me.cc || me.resmi); $("#pown").textContent = me.owner ? "OWNER" : me.mod ? "MOD" : me.resmi ? "RESMI" : "CC"; $("#pown").classList.toggle("cc", !me.owner && !me.mod && !me.resmi && !!me.cc); $("#admbtn").hidden = !me.is_staff; $("#admtitle").textContent = me.is_owner ? "Panel Owner" : me.resmi ? "Panel Resmi" : "Panel Moderator"; $("#admsub").textContent = me.is_owner ? "Kelola pengguna, banner, laporan, dan pengumuman" : me.resmi ? "Keamanan, status web, blokir sementara/permanen, dan keluarkan anggota" : "Tangani laporan, blokir pengguna, keluarkan anggota, dan kirim pengumuman"; $("#pvb").toggleAttribute("hidden", !me.badge); $("#pvb").style.color = { red: "#f4495f", gray: "#8d8da3", yellow: "#eab308", purple: "#a855f7", blue: "#2F9BFF" }[me.badge] || "#2F9BFF"; $("#copysub").textContent = me.player_id;
-    $("#swpub").setAttribute("aria-checked", String(me.public !== false)); $("#storysub").textContent = VIS[me.story_vis || "all"]; $("#seensub").textContent = VIS[me.seen_vis || "all"]; $("#verifybtn").hidden = !(me.mail && !me.email_verified);
+    $("#swpub").setAttribute("aria-checked", String(me.public !== false)); $("#storysub").textContent = VIS[me.story_vis || "all"]; $("#seensub").textContent = VIS[me.seen_vis || "all"]; $("#msgsub").textContent = MSG_VIS[me.msg_vis || "all"]; $("#verifybtn").hidden = !(me.mail && !me.email_verified);
   }
   async function loadContacts() { st.contacts = (await api("/contacts")).contacts; render(); }
   async function loadStories() { try { st.stories = (await api("/stories")).stories; render(); } catch {} }
@@ -1171,12 +1172,13 @@ async function initDashboard() {
   $("#pphoto").onclick = async () => saveProfile({ avatar: await pick(160, 0.75, 140000) });
   $("#pcov").onclick = async () => saveProfile({ cover: await pick(720, 0.6, 190000) });
   $("#swpub").onclick = () => saveProfile({ public: me.public === false });
-  const pickVis = async (title, key) => {
-    const r = await dialog({ title, desc: "Orang yang tidak diizinkan tidak akan melihatnya.", ok: null, actions: Object.entries(VIS).map(([k, l]) => ({ key: k, label: (me[key] === k ? "✓ " : "") + l })) });
+  const pickVis = async (title, key, opts = VIS) => {
+    const r = await dialog({ title, desc: opts === VIS ? "Orang yang tidak diizinkan tidak akan melihatnya." : "Orang yang tidak diizinkan tidak bisa mengirim pesan ke kamu.", ok: null, actions: Object.entries(opts).map(([k, l]) => ({ key: k, label: (me[key] === k ? "✓ " : "") + l })) });
     if (r) saveProfile({ [key]: r.action });
   };
   $("#storybtn").onclick = () => pickVis("Siapa yang bisa melihat story-ku", "story_vis");
   $("#seenbtn").onclick = () => pickVis("Terakhir dilihat dan status online", "seen_vis");
+  $("#msgbtn").onclick = () => pickVis("Siapa yang bisa mengirim pesan ke aku", "msg_vis", MSG_VIS);
   $("#pedit").onclick = () => $("#pst").click();
   $("#pavb").onclick = () => $("#pphoto").click();
   $("#pdel").onclick = () => saveProfile({ avatar: "" });

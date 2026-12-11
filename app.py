@@ -68,7 +68,7 @@ EXT_OK = {"mp4", "mov", "webm", "m4v", "3gp", "mkv", "jpg", "jpeg", "png", "webp
 ONLINE_SEC = 25
 VERIFIED = {x.strip().upper() for x in os.getenv("VERIFIED_IDS", "").split(",") if x.strip()}  # ID yang dapat centang biru
 ANNOUNCE = os.getenv("ANNOUNCEMENT", "Selamat datang di NOVA WAWA. Simpan ID temanmu lalu mulai chat, telpon, atau video call.")
-PUBLIC_FILES = {"index.html", "login.html", "dashboard.html", "forgot.html", "reset.html", "verify.html", "terms.html", "privacy.html",
+PUBLIC_FILES = {"index.html", "login.html", "dashboard.html", "forgot.html", "reset.html", "verify.html", "terms.html", "privacy.html", "about.html",
                 "style.css", "script.js", "sw.js", "manifest.json", "icon-192.png", "icon-512.png", "logo.png", "login.mp4", "intro.mp4"}
 
 
@@ -314,7 +314,7 @@ def ensure_official():
 ensure_official()
 
 
-EMPTY = {"avatar": "", "status": "", "cover": "", "public": True, "show_seen": True, "last_seen": None, "story_vis": "all", "seen_vis": "all", "email_ok": False, "country": "", "show_flag": True, "vpn": False}
+EMPTY = {"avatar": "", "status": "", "cover": "", "public": True, "show_seen": True, "last_seen": None, "story_vis": "all", "seen_vis": "all", "msg_vis": "all", "email_ok": False, "country": "", "show_flag": True, "vpn": False}
 
 
 def vis_ok(vis, owner, viewer, mutual):
@@ -338,6 +338,7 @@ def prof(db, ids):
         x = pp.get(i)
         d["story_vis"] = (x.story_vis if x and x.story_vis in ("all", "mutual", "none") else "all")
         d["seen_vis"] = (x.seen_vis if x and x.seen_vis in ("all", "mutual", "none") else ("all" if d["show_seen"] else "none"))
+        d["msg_vis"] = (x.msg_vis if x and x.msg_vis in ("all", "contacts") else "all")
     return out
 
 
@@ -349,7 +350,7 @@ def pub(u, pr, mine=False):
     o["flag"] = d["country"] if (mine or d["show_flag"]) else ""  # bendera negara; pemiliknya boleh menyembunyikan dari orang lain
     if mine:
         o.update(show_flag=d["show_flag"], avatar=d["avatar"], status=d["status"], cover=d["cover"], public=d["public"],
-                 show_seen=d["show_seen"], story_vis=d["story_vis"], seen_vis=d["seen_vis"], mail=mailer.mail_ready(), email_verified=d["email_ok"], announce=_cache["announce"] or ANNOUNCE, is_owner=is_owner(u), is_mod=is_mod(u), is_staff=is_staff(u), official=OFFICIAL, cld=bool(cld_conf()))
+                 show_seen=d["show_seen"], story_vis=d["story_vis"], seen_vis=d["seen_vis"], msg_vis=d["msg_vis"], mail=mailer.mail_ready(), email_verified=d["email_ok"], announce=_cache["announce"] or ANNOUNCE, is_owner=is_owner(u), is_mod=is_mod(u), is_staff=is_staff(u), official=OFFICIAL, cld=bool(cld_conf()))
     elif d["public"]:  # profil privat: foto & status disembunyikan dari orang lain
         o.update(avatar=d["avatar"], status=d["status"])
     else:
@@ -392,6 +393,8 @@ def register():
         year = 0
     if not name or "@" not in email or len(email) > 120 or len(name) > 60 or not 1900 <= year <= time.gmtime().tm_year:
         return jsonify(error="Data tidak valid."), 400
+    if time.gmtime().tm_year - year < 13:  # hanya tahun lahir yang diminta, jadi ini perkiraan usia
+        return jsonify(error="Layanan ini untuk pengguna berusia 13 tahun ke atas."), 400
     if not d.get("agree"):
         return jsonify(error="Setujui Syarat dan Kebijakan Privasi dulu."), 400
     bad = pw_problem(pw, name, email)
@@ -508,6 +511,14 @@ def add_contact(db, u):
     return jsonify(contact=pub(t, prof(db, [t.player_id])))
 
 
+def msg_allowed(db, sender, to):
+    """Pengguna yang memilih 'hanya yang sudah disimpan' hanya menerima pesan dari orang yang ID-nya sudah dia simpan."""
+    p = db.get(PrivPref, to)
+    if not p or p.msg_vis != "contacts":
+        return True
+    return bool(db.query(Contact.id).filter_by(owner=to, contact_pid=sender).first())
+
+
 @app.post("/api/send")
 @authed
 def send(db, u):
@@ -555,6 +566,8 @@ def send(db, u):
             and (r.kind == "group" or r.owner == u.player_id)  # saluran: hanya pemilik yang boleh posting
     else:
         ok = db.query(User.id).filter_by(player_id=to).first()
+    if kind == "text" and ok and not to.startswith("R-") and not msg_allowed(db, u.player_id, to):
+        return jsonify(error="Pengguna ini hanya menerima pesan dari orang yang ID-nya sudah dia simpan."), 403
     if not body or not ok:
         return jsonify(error="Pesan tidak valid."), 400
     reply = None
@@ -809,6 +822,17 @@ def media_file(mid):
     return r
 
 
+def media_access(db, m, pid):
+    """Media chat hanya boleh diambil pengirim, penerima, atau anggota grup/saluran tujuannya.
+    Media status (story) tidak punya penerima, jadi tetap bisa diambil pengguna yang sudah login."""
+    to = m.to_id or ""
+    if m.owner == pid or to == pid:
+        return True
+    if to.startswith("R-") and to[2:].isdigit():
+        return bool(db.query(RoomMember.id).filter_by(room_id=int(to[2:]), player_id=pid).first())
+    return to == "" and bool(m.sent)
+
+
 @app.post("/api/media/meta")
 @authed
 def media_meta(db, u):
@@ -817,7 +841,7 @@ def media_meta(db, u):
     sweep_once(db)
     cfg, out = cld_conf(), {}
     for m in db.query(Media).filter(Media.id.in_(ids)):
-        if not m.ready:
+        if not m.ready or not media_access(db, m, u.player_id):
             continue
         o = {"kind": m.kind, "once": bool(m.once), "caption": m.caption or "", "w": m.w, "h": m.h, "dur": m.dur, "mine": m.owner == u.player_id}
         if m.once:
@@ -1426,6 +1450,10 @@ def profile_post(db, u):
         g = db.get(Geo, u.player_id) or Geo(player_id=u.player_id, country="", tz="", vpn=False)
         g.show_flag = bool(d["show_flag"])
         db.add(g)
+    if d.get("msg_vis") in ("all", "contacts"):
+        pm = db.get(PrivPref, u.player_id) or PrivPref(player_id=u.player_id, story_vis="all", seen_vis="all", msg_vis="all")
+        db.add(pm)
+        pm.msg_vis = d["msg_vis"]
     if d.get("story_vis") in ("all", "mutual", "none") or d.get("seen_vis") in ("all", "mutual", "none"):
         pr = db.get(PrivPref, u.player_id) or PrivPref(player_id=u.player_id, story_vis="all", seen_vis="all")
         db.add(pr)
@@ -2193,6 +2221,9 @@ def stories_get(db, u):
     pv, mu = prof(db, mine), {(c.owner, c.contact_pid) for c in db.query(Contact).filter(Contact.contact_pid == u.player_id, Contact.owner.in_(mine))} if mine else set()
     ids = [u.player_id] + [p for p in mine if vis_ok(pv[p]["story_vis"], p, u.player_id, mu)]
     cut = datetime.utcnow() - timedelta(hours=24)
+    if rl(db, "story-purge", 1, 600):  # story yang sudah lewat 24 jam dihapus dari database (paling sering sekali per 10 menit)
+        db.query(Story).filter(Story.created_at <= cut).delete(synchronize_session=False)
+        db.commit()
     rows = db.query(Story).filter(Story.owner.in_(ids), Story.created_at > cut).order_by(Story.id).all()
     return jsonify(stories=[{"id": s.id, "owner": s.owner, "kind": s.kind, "body": s.body,
                              "t": s.created_at.isoformat() + "Z"} for s in rows])
