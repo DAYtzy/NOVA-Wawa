@@ -187,7 +187,7 @@ async function initDashboard() {
   const CC_LIST = "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW";
   const cname = (cc) => { try { return new Intl.DisplayNames(["id", "en"], { type: "region" }).of(cc) || cc; } catch { return cc; } };
   const fmtDate = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }); };
-  const flagBadgeCc = (cc) => { const f = flagOf(cc); if (!f) return null; const b = mk("span", f, "flagbadge"); b.style.cssText = "position:absolute;right:-6px;top:-6px;font-size:18px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6));pointer-events:none"; return b; };
+  const flagBadgeCc = (cc) => { const f = flagOf(cc); if (!f) return null; const b = mk("span", f, "flagbadge"); b.style.cssText = "position:absolute;left:79%;top:15%;transform:translate(-50%,-50%);font-size:18px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6));pointer-events:none"; return b; };
   const flagBadgeFor = (p) => { const x = p === me.player_id ? me : contact(p); if (!x || !x.flag || (p === me.player_id && me.show_flag === false)) return null; return flagBadgeCc(x.flag); };
   const updateFlagSub = () => { const el = $("#flagsub"); if (!el) return; const locked = me.flag_next && Date.now() < Date.parse(me.flag_next); const cur = me.flag ? flagOf(me.flag) + " " + cname(me.flag) : "Belum dipilih"; el.textContent = cur + " · " + (locked ? "bisa diganti " + fmtDate(me.flag_next) : "bisa diganti sekarang"); };
   function openFlagPicker() {
@@ -222,8 +222,8 @@ async function initDashboard() {
     if (o.vb) nb.append(ic("seal", "seal " + o.vb));
     if (o.tag) nb.append(mk("i", o.tag, "own" + (o.tag === "CC" ? " cc" : "")));
     box.append(nb, mk("small", sub));
-    w.append(o.avEl || av(name, img));
-    if (o.flag) { const fb = flagBadgeCc(o.flag); if (fb) { w.style.position = "relative"; w.append(fb); } }
+    const avEl = o.avEl || av(name, img); w.append(avEl);
+    if (o.flag) { const fb = flagBadgeCc(o.flag); if (fb) avEl.append(fb); }
     if (o.online) w.append(mk("i", null, "on-dot"));
     li.append(w, box);
     if (o.time || o.badge || o.icon) {
@@ -318,7 +318,7 @@ async function initDashboard() {
     $("#calllist").replaceChildren(...st.calls.map((c) => row(imgOf(c.peer), nameOf(c.peer), (c.out ? "Keluar" : "Masuk") + " · " + (c.video ? "Video" : "Suara") + " · " + ST[c.status], () => open(c.peer), { time: short(c.t), icon: ic(c.video ? "video" : "phone", c.status !== "answered" && !c.out ? "miss" : "") })));
     $("#empty-calls").hidden = st.calls.length > 0;
     $("#pav").replaceChildren(av(me.full_name, me.avatar));
-    { const fb = flagBadgeFor(me.player_id); $("#pav").style.position = "relative"; if (fb) $("#pav").append(fb); updateFlagSub(); }
+    { const avEl = $("#pav").firstElementChild, fb = flagBadgeFor(me.player_id); if (avEl && fb) { avEl.style.position = "relative"; avEl.append(fb); } updateFlagSub(); }
     $("#pname").textContent = nameOf(me.player_id); $("#pstat").textContent = me.status || "Belum ada status";
     $("#pid").textContent = me.player_id; $("#pyear").textContent = "Lahir " + me.birth_year;
     $("#pcover").style.backgroundImage = safeImg(me.cover) ? 'url("' + me.cover + '")' : "";
