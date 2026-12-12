@@ -68,7 +68,7 @@ EXT_OK = {"mp4", "mov", "webm", "m4v", "3gp", "mkv", "jpg", "jpeg", "png", "webp
 ONLINE_SEC = 25
 VERIFIED = {x.strip().upper() for x in os.getenv("VERIFIED_IDS", "").split(",") if x.strip()}  # ID yang dapat centang biru
 ANNOUNCE = os.getenv("ANNOUNCEMENT", "Selamat datang di NOVA WAWA. Simpan ID temanmu lalu mulai chat, telpon, atau video call.")
-PUBLIC_FILES = {"index.html", "login.html", "dashboard.html", "forgot.html", "reset.html", "verify.html", "terms.html", "privacy.html", "about.html",
+PUBLIC_FILES = {"index.html", "login.html", "dashboard.html", "forgot.html", "reset.html", "verify.html", "terms.html", "privacy.html", "about.html", "theme-boot.js",
                 "style.css", "script.js", "sw.js", "manifest.json", "icon-192.png", "icon-512.png", "logo.png", "login.mp4", "intro.mp4"}
 
 
@@ -2314,6 +2314,158 @@ def calls(db, u):
     return jsonify(calls=[{"peer": c.callee if c.caller == me_id else c.caller, "out": c.caller == me_id,
                            "video": bool(c.video), "status": c.status,
                            "t": c.created_at.isoformat() + "Z"} for c in rows])
+
+
+# ---------- tema pribadi per akun (latar foto/video + animasi) ----------
+TH_ID = re.compile(r"^[a-z]{2,12}$")
+TH_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+TH_FONTS = {"", "sans", "serif", "round"}
+TH_ANIMS = {"none", "fade", "pop", "slide", "float"}
+TH_MAX = {"image": 5 * 1024 * 1024, "video": 10 * 1024 * 1024}
+TH_FORMATS = {"image": {"jpg", "jpeg", "png", "webp", "gif"}, "video": {"mp4", "webm", "mov"}}
+TH_VIDEO_SEC = 15
+
+
+def _th_int(v, lo, hi, dflt):
+    try:
+        return max(lo, min(hi, int(v)))
+    except (TypeError, ValueError):
+        return dflt
+
+
+def _th_pid_ok(public_id, pid):
+    return bool(re.fullmatch(r"nova/theme/%s/[0-9a-f]{24}" % re.escape(pid), str(public_id or "")))
+
+
+def cld_check_asset(public_id, kind):
+    """Info berkas dari Cloudinary (ukuran, format, durasi). Mengembalikan (info, None) atau (None, pesan)."""
+    cfg = cld_conf()
+    if not cfg:
+        return None, "Upload latar belum diatur di server."
+    try:
+        import base64, urllib.parse, urllib.request
+        url = "https://api.cloudinary.com/v1_1/%s/resources/%s/upload/%s" % (cfg[0], kind, urllib.parse.quote(public_id, safe=""))
+        auth = base64.b64encode(("%s:%s" % (cfg[1], cfg[2])).encode()).decode()
+        req = urllib.request.Request(url, headers={"Authorization": "Basic " + auth})
+        return json.loads(urllib.request.urlopen(req, timeout=8).read()), None
+    except Exception as e:
+        print("cek berkas latar gagal:", e)
+        return None, "Berkas latar tidak ditemukan. Coba unggah lagi."
+
+
+def cld_destroy_pid(public_id, kind):
+    cfg = cld_conf()
+    if not cfg or kind not in ("image", "video") or not public_id:
+        return
+    try:
+        import urllib.parse, urllib.request
+        params = {"invalidate": "true", "public_id": public_id, "timestamp": str(int(time.time()))}
+        data = urllib.parse.urlencode({**params, "api_key": cfg[1], "signature": cld_sign(params, cfg[2])}).encode()
+        urllib.request.urlopen("https://api.cloudinary.com/v1_1/%s/%s/destroy" % (cfg[0], kind), data=data, timeout=6).read()
+    except Exception as e:
+        print("hapus latar gagal:", e)
+
+
+@app.get("/api/theme")
+@authed
+def theme_get(db, u):
+    s = db.get(AppSetting, "th:" + u.player_id)
+    return jsonify(theme=json.loads(s.value) if s and s.value else None)
+
+
+@app.post("/api/theme/sign")
+@authed
+def theme_sign(db, u):
+    kind = (request.get_json(silent=True) or {}).get("kind")
+    if kind not in ("image", "video"):
+        return jsonify(error="Jenis berkas tidak valid."), 400
+    cfg = cld_conf()
+    if not cfg:
+        return jsonify(error="Upload latar belum diatur di server."), 503
+    if not rl(db, "thsign:" + u.player_id, 20, 3600):
+        return jsonify(error="Terlalu sering mengunggah. Coba lagi nanti."), 429
+    public_id = "nova/theme/%s/%s" % (u.player_id, secrets.token_hex(12))
+    params = {"public_id": public_id, "timestamp": str(int(time.time()))}
+    return jsonify(kind=kind, public_id=public_id,
+                   upload_url="https://api.cloudinary.com/v1_1/%s/%s/upload" % (cfg[0], kind),
+                   fields={**params, "api_key": cfg[1], "signature": cld_sign(params, cfg[2])})
+
+
+@app.post("/api/theme")
+@authed
+def theme_set(db, u):
+    d = request.get_json(silent=True) or {}
+    key = "th:" + u.player_id
+    old = db.get(AppSetting, key)
+    old_bg = ((json.loads(old.value) if old and old.value else {}).get("bg")) or {}
+    t = {}
+    preset = str(d.get("preset") or "neon")
+    if not TH_ID.match(preset):
+        return jsonify(error="Tema tidak valid."), 400
+    t["preset"] = preset
+    for k in ("acc", "acc2", "ink"):
+        v = d.get(k) or ""
+        if v and not (isinstance(v, str) and TH_HEX.match(v)):
+            return jsonify(error="Warna tidak valid."), 400
+        t[k] = v
+    font = d.get("font") or ""
+    if font not in TH_FONTS:
+        return jsonify(error="Font tidak valid."), 400
+    t["font"] = font
+    an = d.get("anim") if isinstance(d.get("anim"), dict) else {}
+    t["anim"] = {"anim": an.get("anim") if an.get("anim") in TH_ANIMS else "none",
+                 "speed": _th_int(an.get("speed", 100), 50, 200, 100)}
+    bg = d.get("bg") if isinstance(d.get("bg"), dict) else {}
+    btype = bg.get("type", "none")
+    if btype not in ("none", "image", "video"):
+        return jsonify(error="Jenis latar tidak valid."), 400
+    if btype == "none":
+        t["bg"] = {"type": "none", "url": "", "public_id": "", "opacity": 100, "blur": 0}
+    else:
+        pid_ = str(bg.get("public_id") or "")
+        if not _th_pid_ok(pid_, u.player_id):
+            return jsonify(error="Berkas latar tidak valid."), 400
+        if old_bg.get("public_id") == pid_ and old_bg.get("type") == btype and old_bg.get("url"):
+            url = old_bg["url"]
+        else:
+            info, err = cld_check_asset(pid_, btype)
+            if err:
+                return jsonify(error=err), 400
+            too_big = int(info.get("bytes") or 0) > TH_MAX[btype]
+            bad_fmt = str(info.get("format") or "").lower() not in TH_FORMATS[btype]
+            too_long = btype == "video" and float(info.get("duration") or 0) > TH_VIDEO_SEC + 0.5
+            if too_big or bad_fmt or too_long:
+                cld_destroy_pid(pid_, btype)
+                msg = "Video maksimal 15 detik." if too_long else "Berkas terlalu besar atau formatnya tidak didukung."
+                return jsonify(error=msg), 400
+            url = str(info.get("secure_url") or "")
+            if not url.startswith("https://res.cloudinary.com/"):
+                return jsonify(error="Berkas latar tidak valid."), 400
+        t["bg"] = {"type": btype, "url": url, "public_id": pid_,
+                   "opacity": _th_int(bg.get("opacity", 100), 10, 100, 100),
+                   "blur": _th_int(bg.get("blur", 0), 0, 20, 0)}
+    s = old or AppSetting(key=key)
+    s.value = json.dumps(t)
+    db.add(s)
+    db.commit()
+    new_pid = t["bg"].get("public_id", "")
+    if old_bg.get("public_id") and old_bg.get("public_id") != new_pid:
+        cld_destroy_pid(old_bg["public_id"], old_bg.get("type"))
+    return jsonify(theme=t)
+
+
+@app.post("/api/theme/discard")
+@authed
+def theme_discard(db, u):
+    d = request.get_json(silent=True) or {}
+    pid_, kind = str(d.get("public_id") or ""), d.get("kind")
+    if not _th_pid_ok(pid_, u.player_id) or kind not in ("image", "video"):
+        return jsonify(ok=True)
+    s = db.get(AppSetting, "th:" + u.player_id)
+    saved = ((json.loads(s.value) if s and s.value else {}).get("bg")) or {}
+    if saved.get("public_id") != pid_:
+        cld_destroy_pid(pid_, kind)
+    return jsonify(ok=True)
 
 
 @app.get("/")

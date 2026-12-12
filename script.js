@@ -89,7 +89,7 @@ function initLogin() {
 async function initDashboard() {
   if (!getToken()) return logout();
   let me;
-  try { me = (await api("/me")).user; } catch { return logout(); }
+  try { me = (await api("/me")).user; } catch { return logout(); } loadAccountTheme();
   const st = { contacts: [], rooms: [], stories: [], calls: [], cur: null, unread: {}, last: {}, lastT: {}, seen: {}, filter: "all", tab: "home" };
   const mk = (tag, txt, cls) => { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
   const hue = (n) => [...n].reduce((a, c) => a + c.charCodeAt(0), 0) * 37 % 360;
@@ -1462,6 +1462,7 @@ async function initDashboard() {
   }
   const deriveAcc2 = (hex) => { try { const [h, s, l] = hex2hsl(hex); return hsl2hex((h + 150) % 360, Math.min(s, 85), Math.min(Math.max(l, 45), 68)); } catch { return "#22d3ee"; } };
   function applyTheme(id, acc, acc2) {
+    scheduleThemeSave();
     if (id === "violet") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", id);
     if (id === "custom") {
       document.documentElement.style.setProperty("--c-acc", acc); document.documentElement.style.setProperty("--c-acc2", acc2);
@@ -1474,10 +1475,12 @@ async function initDashboard() {
     $("#thmsub").textContent = id === "custom" ? "Custom" : (THEMES.find((x) => x.id === id) || {}).name || "Klasik";
   }
   function applyFont(stack) {
+    scheduleThemeSave();
     if (stack) { document.documentElement.style.setProperty("--c-font", stack); localStorage.setItem("nova_theme_font", stack); }
     else { document.documentElement.style.removeProperty("--c-font"); localStorage.removeItem("nova_theme_font"); }
   }
   function applyInk(hex) {
+    scheduleThemeSave();
     if (hex) { document.documentElement.style.setProperty("--c-ink", hex); localStorage.setItem("nova_theme_ink", hex); }
     else { document.documentElement.style.removeProperty("--c-ink"); localStorage.removeItem("nova_theme_ink"); }
   }
@@ -1596,6 +1599,160 @@ async function initDashboard() {
     back.addEventListener("pointerdown", (e) => { if (e.target === back) done(); });
     ok.focus();
   }
+  // ---------- tema pribadi per akun (latar foto/video + animasi) ----------
+  let savedTheme = null, themeLoading = false, themeSaveTimer = null;
+  const TH_LIMIT = { image: 5 * 1024 * 1024, video: 10 * 1024 * 1024 };
+  const TH_ANIMS = [["none", "Tanpa animasi"], ["fade", "Muncul pelan"], ["pop", "Pop"], ["slide", "Geser naik"], ["float", "Mengambang"]];
+  const FONT_STACK = {};
+  FONTS.forEach((f) => { FONT_STACK[f.id] = f.stack; });
+  const readLS = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") || d; } catch { return d; } };
+  const setBg = (b) => { if (window.novaSetBg) window.novaSetBg(b); };
+  const setAnim = (a) => { if (window.novaSetAnim) window.novaSetAnim(a); };
+  function themeSnapshot(bg, anim) {
+    const g = (k) => localStorage.getItem(k), t = g("nova_theme"), fstack = g("nova_theme_font") || "";
+    const sv = savedTheme || {};
+    return {
+      preset: t === null ? "neon" : (t || "violet"),
+      acc: g("nova_theme_acc") || "", acc2: g("nova_theme_acc2") || "", ink: g("nova_theme_ink") || "",
+      font: (FONTS.find((f) => f.stack === fstack) || { id: "" }).id,
+      bg: bg || sv.bg || { type: "none" },
+      anim: anim || sv.anim || { anim: "none", speed: 100 },
+    };
+  }
+  function updateBgSub() {
+    const el = $("#bgsub");
+    if (!el) return;
+    const b = (savedTheme && savedTheme.bg) || { type: "none" }, a = (savedTheme && savedTheme.anim) || { anim: "none" };
+    const bt = b.type === "video" ? "Latar video" : b.type === "image" ? "Latar foto" : "Tanpa latar";
+    el.textContent = bt + " · " + (TH_ANIMS.find((x) => x[0] === a.anim) || TH_ANIMS[0])[1];
+  }
+  function scheduleThemeSave() {
+    if (themeLoading) return;
+    clearTimeout(themeSaveTimer);
+    themeSaveTimer = setTimeout(async () => {
+      try { savedTheme = (await api("/theme", { method: "POST", body: JSON.stringify(themeSnapshot()) })).theme; updateBgSub(); } catch {}
+    }, 700);
+  }
+  async function loadAccountTheme() {
+    try {
+      const r = (await api("/theme")).theme;
+      savedTheme = r || null;
+      if (r) {
+        themeLoading = true;
+        applyTheme(r.preset || "neon", r.acc || "", r.acc2 || "");
+        applyFont(r.font ? FONT_STACK[r.font] : "");
+        applyInk(r.ink || "");
+        setBg(r.bg || {});
+        setAnim(r.anim || {});
+      }
+    } catch {} finally { themeLoading = false; updateBgSub(); }
+  }
+  function videoUnder15(file) {
+    return new Promise((resolve) => {
+      const v = document.createElement("video");
+      v.preload = "metadata";
+      v.onloadedmetadata = () => { URL.revokeObjectURL(v.src); resolve(v.duration <= 15.5); };
+      v.onerror = () => resolve(false);
+      v.src = URL.createObjectURL(file);
+    });
+  }
+  function openBgEditor() {
+    const start = { bg: readLS("nova_th_bg", { type: "none" }), anim: readLS("nova_th_anim", { anim: "none", speed: 100 }) };
+    let bg = { ...start.bg }, anim = { ...start.anim }, busy = false;
+    const back = mk("div", null, "dlg-back"), box = mk("div", null, "dlg");
+    box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
+    const bgBtn = (label, fn) => { const b = mk("button", label, "btn ghost"); b.type = "button"; b.onclick = fn; return b; };
+    const fImg = document.createElement("input"), fVid = document.createElement("input");
+    fImg.type = "file"; fImg.accept = "image/*"; fVid.type = "file"; fVid.accept = "video/*";
+    fImg.hidden = true; fVid.hidden = true;
+    const status = mk("p", "", "dlg-d");
+    const bRow = mk("div");
+    bRow.style.cssText = "display:flex;gap:.4rem;flex-wrap:wrap";
+    const bImg = bgBtn("Foto", () => fImg.click()), bVid = bgBtn("Video", () => fVid.click());
+    const bNone = bgBtn("Tanpa latar", () => { discardDraft(); bg = { type: "none", opacity: 100, blur: 0 }; setBg(bg); refresh(); });
+    bRow.append(bNone, bImg, bVid, fImg, fVid);
+    const rng = (label, min, max, val, on) => {
+      const wrap = mk("label", label + " ", "dlg-l"), inp = document.createElement("input"), out = mk("span", String(val));
+      inp.type = "range"; inp.min = String(min); inp.max = String(max); inp.value = String(val);
+      out.style.marginLeft = ".4rem";
+      inp.addEventListener("input", () => { out.textContent = inp.value; on(+inp.value); });
+      wrap.append(inp, out);
+      return { wrap, inp };
+    };
+    const op = rng("Kepekatan", 10, 100, bg.opacity || 100, (v) => { bg.opacity = v; setBg(bg); });
+    const bl = rng("Blur", 0, 20, bg.blur || 0, (v) => { bg.blur = v; setBg(bg); });
+    const sel = document.createElement("select");
+    TH_ANIMS.forEach(([v, l]) => { const o = document.createElement("option"); o.value = v; o.textContent = l; sel.append(o); });
+    sel.value = anim.anim || "none";
+    sel.onchange = () => { anim.anim = sel.value; setAnim(anim); };
+    const spd = rng("Kecepatan", 50, 200, anim.speed || 100, (v) => { anim.speed = v; setAnim(anim); });
+    const bSave = mk("button", "Simpan", "btn full"), bReset = mk("button", "Kembalikan standar", "btn full ghost"), bCancel = mk("button", "Batal", "btn full ghost");
+    [bSave, bReset, bCancel].forEach((b) => { b.type = "button"; });
+    const acts = mk("div");
+    acts.style.cssText = "display:grid;gap:.5rem;margin-top:.6rem";
+    acts.append(bSave, bReset, bCancel);
+    box.append(mk("h2", "Latar & animasi"), mk("p", "Hanya kamu yang bisa melihat tampilan ini.", "dlg-d"),
+      mk("p", "Latar", "dlg-l"), bRow, status, op.wrap, bl.wrap,
+      mk("p", "Animasi", "dlg-l"), sel, spd.wrap, acts);
+    back.append(box);
+    document.body.append(back);
+    function refresh() {
+      [bImg, bVid, bSave].forEach((b) => { b.disabled = busy; });
+      status.textContent = busy ? "Mengunggah..." : bg.type === "video" ? "Latar video dipakai" : bg.type === "image" ? "Latar foto dipakai" : "Tanpa latar";
+    }
+    function discardDraft() {
+      if (bg.public_id && bg.public_id !== (start.bg.public_id || "")) {
+        api("/theme/discard", { method: "POST", body: JSON.stringify({ public_id: bg.public_id, kind: bg.type }) }).catch(() => {});
+      }
+    }
+    function revert() {
+      if (busy) return;
+      discardDraft();
+      setBg(start.bg); setAnim(start.anim);
+      back.remove();
+    }
+    async function pickFile(file, kind) {
+      if (file.size > TH_LIMIT[kind]) return toast(kind === "video" ? "Video maksimal 10 MB." : "Foto maksimal 5 MB.");
+      if (kind === "video" && !(await videoUnder15(file))) return toast("Video maksimal 15 detik.");
+      busy = true; refresh();
+      try {
+        const sg = await api("/theme/sign", { method: "POST", body: JSON.stringify({ kind }) });
+        const fd = new FormData();
+        fd.append("file", file);
+        Object.entries(sg.fields).forEach(([k, v]) => fd.append(k, v));
+        const up = await (await fetch(sg.upload_url, { method: "POST", body: fd })).json();
+        if (!up.secure_url) throw new Error("Upload gagal, coba lagi.");
+        discardDraft();
+        bg = { type: kind, url: up.secure_url, public_id: up.public_id || sg.public_id, opacity: bg.opacity || 100, blur: bg.blur || 0 };
+        setBg(bg);
+      } catch (e) { toast(e.message || "Upload gagal."); }
+      finally { busy = false; refresh(); }
+    }
+    fImg.onchange = () => { const f = fImg.files[0]; fImg.value = ""; if (f) pickFile(f, "image"); };
+    fVid.onchange = () => { const f = fVid.files[0]; fVid.value = ""; if (f) pickFile(f, "video"); };
+    bReset.onclick = () => {
+      bg = { type: "none", opacity: 100, blur: 0 }; anim = { anim: "none", speed: 100 };
+      setBg(bg); setAnim(anim); sel.value = "none";
+      [[op, 100], [bl, 0], [spd, 100]].forEach(([c, v]) => { c.inp.value = String(v); c.inp.dispatchEvent(new Event("input")); });
+      refresh();
+    };
+    bCancel.onclick = revert;
+    back.addEventListener("click", (e) => { if (e.target === back) revert(); });
+    bSave.onclick = async () => {
+      busy = true; refresh();
+      try {
+        const res = await api("/theme", { method: "POST", body: JSON.stringify(themeSnapshot(bg, anim)) });
+        savedTheme = res.theme;
+        setBg(savedTheme.bg); setAnim(savedTheme.anim);
+        updateBgSub();
+        toast("Tampilan tersimpan.");
+        back.remove();
+      } catch (e) { toast(e.message || "Gagal menyimpan."); }
+      finally { busy = false; refresh(); }
+    };
+    refresh();
+  }
+  $("#bgbtn").onclick = openBgEditor;
   $("#thmbtn").onclick = openThemePicker;
   (() => { const _st = localStorage.getItem("nova_theme"); const id = _st === null ? "neon" : (_st || "violet"); $("#thmsub").textContent = id === "custom" ? "Custom" : (THEMES.find((x) => x.id === id) || {}).name || "Klasik"; })();
   $("#verifybtn").onclick = async () => { try { await api("/email/resend", { method: "POST" }); toast("Tautan verifikasi dikirim. Cek kotak masuk dan folder spam."); } catch (e) { toast(e.message); } };
