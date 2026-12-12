@@ -2354,7 +2354,7 @@ def cld_check_asset(public_id, kind):
         return None, "Upload latar belum diatur di server."
     try:
         import base64, urllib.parse, urllib.request
-        url = "https://api.cloudinary.com/v1_1/%s/resources/%s/upload/%s" % (cfg[0], kind, urllib.parse.quote(public_id, safe=""))
+        url = "https://api.cloudinary.com/v1_1/%s/resources/%s/upload/%s" % (cfg[0], kind, urllib.parse.quote(public_id, safe="/"))
         auth = base64.b64encode(("%s:%s" % (cfg[1], cfg[2])).encode()).decode()
         req = urllib.request.Request(url, headers={"Authorization": "Basic " + auth})
         return json.loads(urllib.request.urlopen(req, timeout=8).read()), None

@@ -1602,7 +1602,7 @@ async function initDashboard() {
     ok.focus();
   }
   // ---------- tema pribadi per akun (latar, animasi, baris chat) ----------
-  let savedTheme = null, themeLoading = false, themeSaveTimer = null;
+  let savedTheme = null, themeLoading = false, themeSaveTimer = null, themeLoaded = false;
   const TH_LIMIT = { image: 5 * 1024 * 1024, video: 10 * 1024 * 1024 };
   const TH_ANIMS = [["none", "Tanpa animasi"], ["fade", "Muncul pelan"], ["pop", "Pop"], ["slide", "Geser naik"], ["float", "Mengambang"]];
   const ITEM_DEFAULT = { bg: "", r: null, bw: null, bdc: "", sh: null };
@@ -1632,7 +1632,7 @@ async function initDashboard() {
     el.textContent = bt + " · " + (TH_ANIMS.find((x) => x[0] === a.anim) || TH_ANIMS[0])[1];
   }
   function scheduleThemeSave() {
-    if (themeLoading) return;
+    if (themeLoading || !themeLoaded) return;
     clearTimeout(themeSaveTimer);
     themeSaveTimer = setTimeout(async () => {
       try { savedTheme = (await api("/theme", { method: "POST", body: JSON.stringify(themeSnapshot()) })).theme; updateBgSub(); } catch {}
@@ -1642,6 +1642,7 @@ async function initDashboard() {
     try {
       const r = (await api("/theme")).theme;
       savedTheme = r || null;
+      themeLoaded = true;
       if (r) {
         themeLoading = true;
         applyTheme(r.preset || "neon", r.acc || "", r.acc2 || "");
@@ -1762,7 +1763,6 @@ async function initDashboard() {
       refresh();
     };
     bCancel.onclick = revert;
-    back.addEventListener("click", (e) => { if (e.target === back) revert(); });
     bSave.onclick = async () => {
       busy = true; refresh();
       try {
