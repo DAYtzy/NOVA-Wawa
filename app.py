@@ -1434,6 +1434,11 @@ def profile_post(db, u):
     e = db.get(ProfileExt, u.player_id) or ProfileExt(player_id=u.player_id, public=True, show_seen=True)
     db.add(p)
     db.add(e)
+    if "full_name" in d:  # nama tampilan bisa diganti sendiri (1-60 karakter, sama seperti saat daftar)
+        nm = (d.get("full_name") or "").strip()
+        if not nm or len(nm) > 60:
+            return jsonify(error="Nama harus 1 sampai 60 karakter."), 400
+        u.full_name = nm
     if "avatar" in d:
         a = d["avatar"] or ""
         p.avatar = a if safe_data_url(a, 150000) else ""
