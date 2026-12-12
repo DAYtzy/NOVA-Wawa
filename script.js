@@ -184,8 +184,28 @@ async function initDashboard() {
   const MSG_VIS = { all: "Semua orang yang punya ID-ku", contacts: "Hanya yang ID-nya sudah kusimpan" };
   const flagOf = (cc) => (/^[A-Za-z]{2}$/.test(cc || "") ? String.fromCodePoint(...cc.toUpperCase().split("").map((ch) => 0x1F1E6 + ch.charCodeAt(0) - 65)) : "");
   const flagFor = (p) => { const x = p === me.player_id ? me : contact(p); if (!x || !x.flag || (p === me.player_id && me.show_flag === false)) return ""; return flagOf(x.flag); };
+  const CC_LIST = "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW";
+  const cname = (cc) => { try { return new Intl.DisplayNames(["id", "en"], { type: "region" }).of(cc) || cc; } catch { return cc; } };
+  const fmtDate = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }); };
+  const flagBadgeCc = (cc) => { const f = flagOf(cc); if (!f) return null; const b = mk("span", f, "flagbadge"); b.style.cssText = "position:absolute;left:-4px;bottom:-4px;font-size:18px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6));pointer-events:none"; return b; };
+  const flagBadgeFor = (p) => { const x = p === me.player_id ? me : contact(p); if (!x || !x.flag || (p === me.player_id && me.show_flag === false)) return null; return flagBadgeCc(x.flag); };
+  const updateFlagSub = () => { const el = $("#flagsub"); if (!el) return; const locked = me.flag_next && Date.now() < Date.parse(me.flag_next); const cur = me.flag ? flagOf(me.flag) + " " + cname(me.flag) : "Belum dipilih"; el.textContent = cur + " · " + (locked ? "bisa diganti " + fmtDate(me.flag_next) : "bisa diganti sekarang"); };
+  function openFlagPicker() {
+    const all = CC_LIST.split(" ").map((c) => ({ c, n: cname(c) })).sort((a, b) => a.n.localeCompare(b.n, "id"));
+    const back = mk("div", null, "dlg-back"), box = mk("div", null, "dlg");
+    box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
+    const inp = document.createElement("input"); inp.type = "search"; inp.placeholder = "Cari negara..."; inp.autocomplete = "off"; inp.style.cssText = "width:100%;margin:.4rem 0";
+    const list = mk("div"); list.style.cssText = "max-height:50vh;overflow:auto;display:grid;gap:.3rem";
+    const pick = async (cc) => { try { await api("/flag", { method: "POST", body: JSON.stringify({ cc }) }); me = (await api("/me")).user; render(); updateFlagSub(); toast("Bendera sudah diganti."); back.remove(); } catch (e) { toast(e.message || "Gagal mengganti bendera."); } };
+    const draw = () => { const q = inp.value.trim().toLowerCase(); list.replaceChildren(...all.filter((x) => !q || x.n.toLowerCase().includes(q) || x.c.toLowerCase() === q).map((x) => { const b = mk("button", flagOf(x.c) + "  " + x.n, "btn ghost"); b.type = "button"; b.style.cssText = "text-align:left"; b.onclick = () => pick(x.c); return b; })); };
+    inp.addEventListener("input", draw); draw();
+    const close = mk("button", "Tutup", "btn full ghost"); close.type = "button"; close.onclick = () => back.remove();
+    back.addEventListener("click", (e) => { if (e.target === back) back.remove(); });
+    box.append(mk("h2", "Pilih negara bendera"), mk("p", "Bendera hanya bisa diganti sekali seminggu.", "dlg-d"), inp, list, close);
+    back.append(box); document.body.append(back);
+  }
   const nameBase = (p) => (p === me.player_id ? me.full_name : p === OFFICIAL ? "NOVA WAWA" : isRoom(p) ? (roomOf(p) || { name: "Grup" }).name : (contact(p) || { full_name: p }).full_name);
-  const nameOf = (p) => { const f = isRoom(p) || p === OFFICIAL ? "" : flagFor(p); return nameBase(p) + (f ? " " + f : ""); };
+  const nameOf = (p) => nameBase(p);
   const imgOf = (p) => (p === me.player_id ? me.avatar : p === OFFICIAL ? "logo.png" : (contact(p) || {}).avatar);
   const fmt = (t) => new Date(t).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const NS = "http://www.w3.org/2000/svg";
@@ -203,6 +223,7 @@ async function initDashboard() {
     if (o.tag) nb.append(mk("i", o.tag, "own" + (o.tag === "CC" ? " cc" : "")));
     box.append(nb, mk("small", sub));
     w.append(o.avEl || av(name, img));
+    if (o.flag) { const fb = flagBadgeCc(o.flag); if (fb) { w.style.position = "relative"; w.append(fb); } }
     if (o.online) w.append(mk("i", null, "on-dot"));
     li.append(w, box);
     if (o.time || o.badge || o.icon) {
@@ -255,7 +276,7 @@ async function initDashboard() {
       b.onclick = () => (hasStory(c.player_id) ? viewStories(c.player_id) : open(c.player_id));
       return b;
     }));
-    const E = st.contacts.map((c) => ({ p: c.player_id, n: nameOf(c.player_id), i: c.avatar, k: "dm", bdg: c.badge, tag: c.owner ? "OWNER" : c.mod ? "MOD" : c.cc ? "CC" : "" }));
+    const E = st.contacts.map((c) => ({ p: c.player_id, n: nameOf(c.player_id), i: c.avatar, k: "dm", bdg: c.badge, flag: c.flag || "", tag: c.owner ? "OWNER" : c.mod ? "MOD" : c.cc ? "CC" : "" }));
     st.rooms.filter((r) => r.kind === "group" || r.joined).forEach((r) => E.push({ p: "R-" + r.id, n: r.name, k: r.kind, i: r.avatar, bdg: r.bdg, tag: RB[r.bdg] || "" }));
     Object.keys(st.last).forEach((k) => { if (!isRoom(k) && !saved(k) && k !== me.player_id) E.push({ p: k, n: nameOf(k), i: imgOf(k), k: "dm", v: k === OFFICIAL, tag: k === OFFICIAL ? "RESMI" : "" }); });
     const F = E.filter((e) => (st.filter === "all" || e.k === st.filter) && (e.n + e.p).toLowerCase().includes(q))
@@ -263,7 +284,7 @@ async function initDashboard() {
     $("#empty-list").hidden = F.length > 0;
     $("#empty-list").textContent = E.length ? "Tidak ada chat yang cocok." : "Belum ada chat. Tap + lalu masukkan ID temanmu untuk menyimpannya.";
     $("#list").replaceChildren(...F.map((e) => row(e.i, e.n, (st.cpins.has(e.p) ? "📌 " : "") + (lastText(st.last[e.p]) || (e.k === "dm" ? e.p : e.k === "group" ? "Grup" : "Saluran")), () => open(e.p),
-      { time: st.lastT[e.p] ? short(st.lastT[e.p]) : "", badge: st.unread[e.p] || "", vb: e.bdg, tag: e.tag, avEl: e.k === "dm" ? null : chAv(e.k, e.i, e.n), online: e.k === "dm" && !!(st.seen[e.p] && st.seen[e.p].online) })));
+      { time: st.lastT[e.p] ? short(st.lastT[e.p]) : "", badge: st.unread[e.p] || "", vb: e.bdg, tag: e.tag, flag: e.flag, avEl: e.k === "dm" ? null : chAv(e.k, e.i, e.n), online: e.k === "dm" && !!(st.seen[e.p] && st.seen[e.p].online) })));
     const lis = $("#list").children;
     F.forEach((e, i) => { const li = lis[i]; if (li && !animSeen.has(e.p)) { animSeen.add(e.p); li.classList.add("nova-new"); } });
 
@@ -297,6 +318,7 @@ async function initDashboard() {
     $("#calllist").replaceChildren(...st.calls.map((c) => row(imgOf(c.peer), nameOf(c.peer), (c.out ? "Keluar" : "Masuk") + " · " + (c.video ? "Video" : "Suara") + " · " + ST[c.status], () => open(c.peer), { time: short(c.t), icon: ic(c.video ? "video" : "phone", c.status !== "answered" && !c.out ? "miss" : "") })));
     $("#empty-calls").hidden = st.calls.length > 0;
     $("#pav").replaceChildren(av(me.full_name, me.avatar));
+    { const fb = flagBadgeFor(me.player_id); $("#pav").style.position = "relative"; if (fb) $("#pav").append(fb); updateFlagSub(); }
     $("#pname").textContent = nameOf(me.player_id); $("#pstat").textContent = me.status || "Belum ada status";
     $("#pid").textContent = me.player_id; $("#pyear").textContent = "Lahir " + me.birth_year;
     $("#pcover").style.backgroundImage = safeImg(me.cover) ? 'url("' + me.cover + '")' : "";
@@ -1191,6 +1213,7 @@ async function initDashboard() {
   $("#pedit").onclick = () => $("#pst").click();
   $("#pavb").onclick = () => $("#pphoto").click();
   $("#pdel").onclick = () => saveProfile({ avatar: "" });
+  $("#flagbtn").onclick = () => { if (me.flag_next && Date.now() < Date.parse(me.flag_next)) return toast("Bendera bisa diganti lagi mulai " + fmtDate(me.flag_next) + "."); openFlagPicker(); };
   $("#pst").onclick = async () => {
     const r = await dialog({ title: "Ubah profil", fields: [{ name: "n", label: "Nama", value: me.full_name || "", max: 60, required: true }, { name: "s", label: "Status kamu", value: me.status || "", max: 80, placeholder: "Contoh: sibuk" }], ok: "Simpan" });
     if (r) saveProfile({ full_name: r.n, status: r.s });
