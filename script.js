@@ -1185,6 +1185,98 @@ async function initDashboard() {
   $("#pedit").onclick = () => $("#pst").click();
   $("#pavb").onclick = () => $("#pphoto").click();
   $("#pdel").onclick = () => saveProfile({ avatar: "" });
+  // ---------- musik: lagu sendiri, diputar di dashboard (bisa dihidupkan/dimatikan) ----------
+  let music = { on: true, tracks: [], max: 10 }, mIdx = -1;
+  const aud = new Audio(); aud.preload = "metadata";
+  const fmtMs = (s) => { s = Math.max(0, Math.floor(+s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  function musicUI() {
+    $("#mbar").hidden = !(music.on && music.tracks.length > 0);
+    $("#swmusic").setAttribute("aria-checked", String(music.on));
+    $("#musicsub").textContent = music.tracks.length ? music.tracks.length + " lagu · " + (music.on ? "aktif" : "mati") : "Belum ada lagu";
+    const cur = mIdx >= 0 && music.tracks[mIdx] ? music.tracks[mIdx] : music.tracks[0];
+    $("#mtitle").textContent = cur ? cur.title : "Belum ada lagu";
+    $("#mplay").textContent = aud.paused ? "▶" : "⏸";
+  }
+  function playAt(i) {
+    if (!music.tracks.length) return;
+    mIdx = (i + music.tracks.length) % music.tracks.length;
+    aud.src = music.tracks[mIdx].url;
+    aud.play().catch(() => toast("Tekan ▶ untuk memutar lagu."));
+    musicUI();
+  }
+  async function loadMusic() {
+    try { const r = await api("/music"); music = { ...music, ...r }; } catch {}
+    musicUI();
+  }
+  $("#mplay").onclick = () => { if (mIdx < 0) return playAt(0); if (aud.paused) aud.play().catch(() => {}); else aud.pause(); musicUI(); };
+  $("#mprev").onclick = () => playAt(mIdx - 1);
+  $("#mnext").onclick = () => playAt(mIdx + 1);
+  aud.addEventListener("ended", () => playAt(mIdx + 1));
+  aud.addEventListener("timeupdate", () => { if (aud.duration) $("#mseek").value = String(Math.round((aud.currentTime / aud.duration) * 100)); });
+  aud.addEventListener("play", musicUI);
+  aud.addEventListener("pause", musicUI);
+  $("#mseek").addEventListener("input", (e) => { if (aud.duration) aud.currentTime = aud.duration * (+e.target.value / 100); });
+  $("#swmusic").onclick = async () => {
+    try {
+      const r = await api("/music/toggle", { method: "POST", body: JSON.stringify({ on: !music.on }) });
+      music.on = r.on;
+      if (!music.on) aud.pause();
+      musicUI();
+    } catch (e) { toast(e.message || "Gagal mengubah musik."); }
+  };
+  async function removeTrack(id) {
+    if (mIdx >= 0 && music.tracks[mIdx] && music.tracks[mIdx].id === id) { aud.pause(); aud.removeAttribute("src"); mIdx = -1; }
+    try { await api("/music/delete", { method: "POST", body: JSON.stringify({ id }) }); } catch (e) { toast(e.message || "Gagal menghapus lagu."); }
+    await loadMusic();
+  }
+  function openMusicDialog() {
+    const back = mk("div", null, "dlg-back"), box = mk("div", null, "dlg");
+    box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
+    const list = mk("div"); list.style.cssText = "display:grid;gap:.4rem;max-height:45vh;overflow:auto";
+    const status = mk("p", "", "dlg-d");
+    const fIn = document.createElement("input"); fIn.type = "file"; fIn.accept = "audio/*"; fIn.hidden = true;
+    const bAdd = mk("button", "Tambah lagu", "btn"); bAdd.type = "button";
+    const bClose = mk("button", "Tutup", "btn full ghost"); bClose.type = "button";
+    let busy = false;
+    const draw = () => {
+      bAdd.disabled = busy || music.tracks.length >= (music.max || 10);
+      list.replaceChildren(...(music.tracks.length ? music.tracks.map((t, i) => {
+        const row = mk("div"); row.style.cssText = "display:flex;align-items:center;gap:.4rem";
+        const name = mk("span", t.title); name.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+        const play = mk("button", "▶", "btn ghost"); play.type = "button"; play.onclick = () => playAt(i);
+        const del = mk("button", "Hapus", "btn ghost"); del.type = "button"; del.onclick = () => removeTrack(t.id).then(draw);
+        row.append(name, mk("small", fmtMs(t.dur)), play, del);
+        return row;
+      }) : [mk("p", "Belum ada lagu. Tambahkan lagu dari perangkatmu.", "dlg-d")]));
+      status.textContent = busy ? "Mengunggah..." : "Maks " + (music.max || 10) + " lagu, " + 8 + " MB dan 8 menit per lagu (MP3, M4A, AAC, OGG, WAV).";
+    };
+    const addFile = async (file) => {
+      if (file.size > 8 * 1024 * 1024) return toast("Lagu maksimal 8 MB.");
+      const dur = await new Promise((res) => { const a = document.createElement("audio"); a.preload = "metadata"; a.onloadedmetadata = () => { URL.revokeObjectURL(a.src); res(a.duration); }; a.onerror = () => res(NaN); a.src = URL.createObjectURL(file); });
+      if (!(dur > 0 && dur <= 8 * 60)) return toast("Lagu maksimal 8 menit.");
+      busy = true; draw();
+      try {
+        const sg = await api("/music/sign", { method: "POST", body: "{}" });
+        const fd = new FormData(); fd.append("file", file);
+        Object.entries(sg.fields).forEach(([k, v]) => fd.append(k, v));
+        const up = await (await fetch(sg.upload_url, { method: "POST", body: fd })).json();
+        if (!up.public_id && !up.secure_url) throw new Error("Upload gagal, coba lagi.");
+        await api("/music", { method: "POST", body: JSON.stringify({ public_id: sg.public_id, title: file.name.replace(/\.[^.]+$/, "") }) });
+        await loadMusic();
+        toast("Lagu ditambahkan.");
+      } catch (e) { toast(e.message || "Gagal menambah lagu."); }
+      finally { busy = false; draw(); }
+    };
+    bAdd.onclick = () => fIn.click();
+    fIn.onchange = () => { const f = fIn.files[0]; fIn.value = ""; if (f) addFile(f); };
+    bClose.onclick = () => back.remove();
+    back.addEventListener("click", (e) => { if (e.target === back) back.remove(); });
+    box.append(mk("h2", "Lagu saya"), status, list, bAdd, fIn, bClose);
+    back.append(box); document.body.append(back);
+    draw();
+  }
+  $("#musicbtn").onclick = openMusicDialog;
+  loadMusic();
   $("#pst").onclick = async () => {
     const r = await dialog({ title: "Ubah profil", fields: [{ name: "n", label: "Nama", value: me.full_name || "", max: 60, required: true }, { name: "s", label: "Status kamu", value: me.status || "", max: 80, placeholder: "Contoh: sibuk" }], ok: "Simpan" });
     if (r) saveProfile({ full_name: r.n, status: r.s });

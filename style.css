@@ -687,3 +687,12 @@ html[data-anim="fade"] .item.nova-new{animation:nova-fade calc(.5s / var(--anim-
 html[data-anim="pop"] .item.nova-new{animation:nova-pop calc(.5s / var(--anim-speed,1)) backwards}
 html[data-anim="slide"] .item.nova-new{animation:nova-slide calc(.5s / var(--anim-speed,1)) backwards}
 html[data-anim="float"] .item{animation:nova-float calc(3s / var(--anim-speed,1)) ease-in-out infinite}
+
+/* ---------- musik: pemutar & panel lagu ---------- */
+.mbar{display:flex;align-items:center;gap:.5rem;margin:.6rem 0;padding:.5rem .6rem;border-radius:var(--r-md);background:var(--card);border:1px solid var(--bd);box-shadow:0 6px 18px var(--shadow)}
+.mbar[hidden]{display:none}
+.mbtn{width:2.2rem;height:2.2rem;border-radius:50%;border:1px solid var(--bd);background:transparent;color:inherit;font-size:1rem;cursor:pointer;flex:none}
+.mtxt{flex:1;min-width:0;display:grid;gap:.25rem}
+.mtxt b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem}
+#mseek{width:100%}
+.lead-emo{font-size:1.3rem;width:1.6em;text-align:center;flex:none}

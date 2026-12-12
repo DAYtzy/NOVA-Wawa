@@ -332,3 +332,15 @@ class Geo(Base):  # negara perkiraan dari alamat IP (bukan lokasi tepat) + petun
     vpn = Column(Boolean, default=False)
     show_flag = Column(Boolean, default=True)
     updated_at = Column(DateTime)
+
+
+class Track(Base):  # lagu pengguna: file di Cloudinary (tipe video), diputar di dashboard
+    __tablename__ = "music_track"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    owner = Column(String(12), index=True)
+    title = Column(String(80), default="")
+    public_id = Column(String(120))
+    url = Column(String(400))
+    dur = Column(Integer, default=0)
+    size = Column(Integer, default=0)
+    created_at = Column(DateTime)

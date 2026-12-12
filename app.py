@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 import mailer, push
 from tzmap import TZ_CC
 from security import apply_headers, pw_problem, enc, dec, crypto_status, safe_data_url
-from database import Session, User, Contact, Message, Profile, ProfileExt, Sticker, AppSetting, UserFlag, Media, Block, RateHit, PwChange, EmailOk, PrivPref, Report, PushSub, MsgMeta, Reaction, Typing, RoomExt, ChatPref, Disappear, Role, AuditLog, Geo, Story, Room, RoomMember, Call, MsgEdit, ChatPin, UserMeta, init_db
+from database import Track, Session, User, Contact, Message, Profile, ProfileExt, Sticker, AppSetting, UserFlag, Media, Block, RateHit, PwChange, EmailOk, PrivPref, Report, PushSub, MsgMeta, Reaction, Typing, RoomExt, ChatPref, Disappear, Role, AuditLog, Geo, Story, Room, RoomMember, Call, MsgEdit, ChatPin, UserMeta, init_db
 from database import url as DB_URL
 
 START_TS = time.time()
@@ -2481,6 +2481,96 @@ def theme_discard(db, u):
     saved = ((json.loads(s.value) if s and s.value else {}).get("bg")) or {}
     if saved.get("public_id") != pid_:
         cld_destroy_pid(pid_, kind)
+    return jsonify(ok=True)
+
+
+# ---------- musik: lagu sendiri, diputar di dashboard (bisa dihidupkan/dimatikan) ----------
+MUSIC_MAX = 10           # jumlah lagu per akun
+MUSIC_MB = 8             # ukuran maksimal per lagu
+MUSIC_SEC = 480          # durasi maksimal per lagu (8 menit)
+MUSIC_EXT = {"mp3", "m4a", "aac", "ogg", "wav"}
+
+
+def _mu_on(db, pid):
+    s = db.get(AppSetting, "mu:" + pid)
+    return not (s and s.value == "0")
+
+
+@app.get("/api/music")
+@authed
+def music_get(db, u):
+    rows = db.query(Track).filter_by(owner=u.player_id).order_by(Track.id).all()
+    return jsonify(on=_mu_on(db, u.player_id), max=MUSIC_MAX,
+                   tracks=[{"id": t.id, "title": t.title, "url": t.url, "dur": t.dur or 0} for t in rows])
+
+
+@app.post("/api/music/toggle")
+@authed
+def music_toggle(db, u):
+    on = bool((request.get_json(silent=True) or {}).get("on"))
+    key = "mu:" + u.player_id
+    s = db.get(AppSetting, key) or AppSetting(key=key)
+    s.value = "1" if on else "0"
+    db.add(s)
+    db.commit()
+    return jsonify(on=on)
+
+
+@app.post("/api/music/sign")
+@authed
+def music_sign(db, u):
+    cfg = cld_conf()
+    if not cfg:
+        return jsonify(error="Unggah lagu belum diatur di server."), 503
+    if db.query(Track).filter_by(owner=u.player_id).count() >= MUSIC_MAX:
+        return jsonify(error="Lagu sudah penuh (maks %d). Hapus dulu sebagian." % MUSIC_MAX), 400
+    if not rl(db, "musign:" + u.player_id, 30, 3600):
+        return jsonify(error="Terlalu sering mengunggah. Coba lagi nanti."), 429
+    public_id = "nova/music/%s/%s" % (u.player_id, secrets.token_hex(12))
+    params = {"public_id": public_id, "timestamp": str(int(time.time()))}
+    return jsonify(public_id=public_id, upload_url="https://api.cloudinary.com/v1_1/%s/video/upload" % cfg[0],
+                   fields={**params, "api_key": cfg[1], "signature": cld_sign(params, cfg[2])})
+
+
+@app.post("/api/music")
+@authed
+def music_add(db, u):
+    d = request.get_json(silent=True) or {}
+    pid_ = str(d.get("public_id") or "")
+    if not re.fullmatch(r"nova/music/%s/[0-9a-f]{24}" % re.escape(u.player_id), pid_):
+        return jsonify(error="Berkas lagu tidak valid."), 400
+    if db.query(Track).filter_by(owner=u.player_id).count() >= MUSIC_MAX:
+        cld_destroy_pid(pid_, "video")
+        return jsonify(error="Lagu sudah penuh (maks %d)." % MUSIC_MAX), 400
+    info, err = cld_check_asset(pid_, "video")
+    if err:
+        return jsonify(error=err), 400
+    fmt = str(info.get("format") or "").lower()
+    size = int(info.get("bytes") or 0)
+    dur = float(info.get("duration") or 0)
+    url = str(info.get("secure_url") or "")
+    if (fmt not in MUSIC_EXT or size > MUSIC_MB * 1024 * 1024 or not (0 < dur <= MUSIC_SEC + 1)
+            or not url.startswith("https://res.cloudinary.com/")):
+        cld_destroy_pid(pid_, "video")
+        return jsonify(error="Lagu harus MP3/M4A/AAC/OGG/WAV, maks %d MB dan %d menit." % (MUSIC_MB, MUSIC_SEC // 60)), 400
+    title = " ".join(str(d.get("title") or "").split())[:80] or "Lagu"
+    t = Track(owner=u.player_id, title=title, public_id=pid_, url=url, dur=int(dur), size=size, created_at=datetime.utcnow())
+    db.add(t)
+    db.commit()
+    return jsonify(ok=True, id=t.id)
+
+
+@app.post("/api/music/delete")
+@authed
+def music_delete(db, u):
+    tid = (request.get_json(silent=True) or {}).get("id")
+    t = db.get(Track, tid) if isinstance(tid, int) else None
+    if not t or t.owner != u.player_id:
+        return jsonify(error="Lagu tidak ditemukan."), 404
+    pid_ = t.public_id
+    db.delete(t)
+    db.commit()
+    cld_destroy_pid(pid_, "video")
     return jsonify(ok=True)
 
 

@@ -58,6 +58,12 @@
   <button id="hnew" class="hb r" aria-label="Buat saluran" title="Buat saluran" hidden><svg class="ic"><use href="#i-chnew"/></svg></button>
 </header>
 <main>
+  <div id="mbar" class="mbar" hidden>
+    <button id="mprev" class="mbtn" aria-label="Lagu sebelumnya">⏮</button>
+    <button id="mplay" class="mbtn" aria-label="Putar atau jeda">▶</button>
+    <button id="mnext" class="mbtn" aria-label="Lagu berikutnya">⏭</button>
+    <div class="mtxt"><b id="mtitle">Belum ada lagu</b><input id="mseek" type="range" min="0" max="100" value="0" aria-label="Posisi lagu"></div>
+  </div>
   <section id="home">
     <div class="row2">
       <div class="sbox"><svg class="ic"><use href="#i-search"/></svg><input id="search" placeholder="Cari chat atau ID..." aria-label="Cari chat"></div>
@@ -98,6 +104,9 @@
       </div>
     </div>
     <div class="card2 sw"><svg class="ic lead"><use href="#i-globe"/></svg><span><b>Profil Publik</b><small>Siapa pun bisa melihat foto dan statusmu</small></span><button id="swpub" class="swb" role="switch" aria-checked="true" aria-label="Profil publik"></button></div>
+    <p class="lab">MUSIK</p>
+    <div class="card2 sw"><span class="lead-emo" aria-hidden="true">🎵</span><span><b>Putar musik di dashboard</b><small>Pemutar lagu tampil di atas daftar chat</small></span><button id="swmusic" class="swb" role="switch" aria-checked="true" aria-label="Putar musik"></button></div>
+    <button id="musicbtn" class="card2 setr"><span class="lead-emo" aria-hidden="true">🎶</span><span><b>Lagu saya</b><small id="musicsub">Belum ada lagu</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <p class="lab">PRIVASI</p>
     <button id="storybtn" class="card2 setr"><svg class="ic lead"><use href="#i-story"/></svg><span><b>Siapa yang bisa melihat story-ku</b><small id="storysub"></small></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <button id="seenbtn" class="card2 setr"><svg class="ic lead"><use href="#i-clock"/></svg><span><b>Terakhir dilihat dan status online</b><small id="seensub"></small></span><svg class="ic"><use href="#i-chev"/></svg></button>
