@@ -1234,7 +1234,7 @@ async function initDashboard() {
     box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
     const list = mk("div"); list.style.cssText = "display:grid;gap:.4rem;max-height:45vh;overflow:auto";
     const status = mk("p", "", "dlg-d");
-    const fIn = document.createElement("input"); fIn.type = "file"; fIn.accept = "audio/*"; fIn.hidden = true;
+    const fIn = document.createElement("input"); fIn.type = "file"; fIn.accept = "audio/*"; fIn.hidden = true; fIn.multiple = true;
     const bAdd = mk("button", "Tambah lagu", "btn"); bAdd.type = "button";
     const bClose = mk("button", "Tutup", "btn full ghost"); bClose.type = "button";
     let busy = false;
@@ -1248,27 +1248,37 @@ async function initDashboard() {
         row.append(name, mk("small", fmtMs(t.dur)), play, del);
         return row;
       }) : [mk("p", "Belum ada lagu. Tambahkan lagu dari perangkatmu.", "dlg-d")]));
-      status.textContent = busy ? "Mengunggah..." : "Maks " + (music.max || 10) + " lagu, " + 8 + " MB dan 8 menit per lagu (MP3, M4A, AAC, OGG, WAV).";
+      if (!busy) status.textContent = "Maks " + (music.max || 30) + " lagu, " + (music.mb || 12) + " MB dan " + Math.round((music.sec || 480) / 60) + " menit per lagu (MP3, M4A, AAC, OGG, WAV). Bisa pilih banyak sekaligus.";
     };
-    const addFile = async (file) => {
-      if (file.size > 8 * 1024 * 1024) return toast("Lagu maksimal 8 MB.");
+    const uploadOne = async (file) => {
+      if (file.size > (music.mb || 12) * 1024 * 1024) throw new Error("lebih dari " + (music.mb || 12) + " MB");
       const dur = await new Promise((res) => { const a = document.createElement("audio"); a.preload = "metadata"; a.onloadedmetadata = () => { URL.revokeObjectURL(a.src); res(a.duration); }; a.onerror = () => res(NaN); a.src = URL.createObjectURL(file); });
-      if (!(dur > 0 && dur <= 8 * 60)) return toast("Lagu maksimal 8 menit.");
+      if (!(dur > 0 && dur <= (music.sec || 480))) throw new Error("lebih dari " + Math.round((music.sec || 480) / 60) + " menit");
+      const sg = await api("/music/sign", { method: "POST", body: "{}" });
+      const fd = new FormData(); fd.append("file", file);
+      Object.entries(sg.fields).forEach(([k, v]) => fd.append(k, v));
+      const up = await (await fetch(sg.upload_url, { method: "POST", body: fd })).json();
+      if (!up.public_id && !up.secure_url) throw new Error("gagal diunggah");
+      await api("/music", { method: "POST", body: JSON.stringify({ public_id: sg.public_id, title: file.name.replace(/\.[^.]+$/, "") }) });
+    };
+    const addFiles = async (files) => {
+      const room = (music.max || 30) - music.tracks.length;
+      if (room <= 0) return toast("Lagu sudah penuh (maks " + (music.max || 30) + ").");
+      const take = files.slice(0, room);
+      if (files.length > room) toast("Hanya " + room + " lagu yang diproses, sisanya melebihi batas.");
       busy = true; draw();
-      try {
-        const sg = await api("/music/sign", { method: "POST", body: "{}" });
-        const fd = new FormData(); fd.append("file", file);
-        Object.entries(sg.fields).forEach(([k, v]) => fd.append(k, v));
-        const up = await (await fetch(sg.upload_url, { method: "POST", body: fd })).json();
-        if (!up.public_id && !up.secure_url) throw new Error("Upload gagal, coba lagi.");
-        await api("/music", { method: "POST", body: JSON.stringify({ public_id: sg.public_id, title: file.name.replace(/\.[^.]+$/, "") }) });
-        await loadMusic();
-        toast("Lagu ditambahkan.");
-      } catch (e) { toast(e.message || "Gagal menambah lagu."); }
-      finally { busy = false; draw(); }
+      const failed = []; let ok = 0;
+      for (let i = 0; i < take.length; i++) {
+        status.textContent = "Mengunggah " + (i + 1) + " dari " + take.length + ": " + take[i].name;
+        try { await uploadOne(take[i]); ok++; }
+        catch (e) { failed.push(take[i].name + " (" + (e.message || "gagal") + ")"); }
+      }
+      await loadMusic();
+      busy = false; draw();
+      toast(ok + " lagu ditambahkan" + (failed.length ? ", " + failed.length + " gagal: " + failed.slice(0, 2).join("; ") : "."));
     };
     bAdd.onclick = () => fIn.click();
-    fIn.onchange = () => { const f = fIn.files[0]; fIn.value = ""; if (f) addFile(f); };
+    fIn.onchange = () => { const fs = [...fIn.files]; fIn.value = ""; if (fs.length) addFiles(fs); };
     bClose.onclick = () => back.remove();
     back.addEventListener("click", (e) => { if (e.target === back) back.remove(); });
     box.append(mk("h2", "Lagu saya"), status, list, bAdd, fIn, bClose);

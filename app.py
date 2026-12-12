@@ -2485,8 +2485,8 @@ def theme_discard(db, u):
 
 
 # ---------- musik: lagu sendiri, diputar di dashboard (bisa dihidupkan/dimatikan) ----------
-MUSIC_MAX = 10           # jumlah lagu per akun
-MUSIC_MB = 8             # ukuran maksimal per lagu
+MUSIC_MAX = 30           # jumlah lagu per akun
+MUSIC_MB = 12             # ukuran maksimal per lagu
 MUSIC_SEC = 480          # durasi maksimal per lagu (8 menit)
 MUSIC_EXT = {"mp3", "m4a", "aac", "ogg", "wav"}
 
@@ -2500,7 +2500,7 @@ def _mu_on(db, pid):
 @authed
 def music_get(db, u):
     rows = db.query(Track).filter_by(owner=u.player_id).order_by(Track.id).all()
-    return jsonify(on=_mu_on(db, u.player_id), max=MUSIC_MAX,
+    return jsonify(on=_mu_on(db, u.player_id), max=MUSIC_MAX, mb=MUSIC_MB, sec=MUSIC_SEC,
                    tracks=[{"id": t.id, "title": t.title, "url": t.url, "dur": t.dur or 0} for t in rows])
 
 
@@ -2524,7 +2524,7 @@ def music_sign(db, u):
         return jsonify(error="Unggah lagu belum diatur di server."), 503
     if db.query(Track).filter_by(owner=u.player_id).count() >= MUSIC_MAX:
         return jsonify(error="Lagu sudah penuh (maks %d). Hapus dulu sebagian." % MUSIC_MAX), 400
-    if not rl(db, "musign:" + u.player_id, 30, 3600):
+    if not rl(db, "musign:" + u.player_id, 200, 3600):
         return jsonify(error="Terlalu sering mengunggah. Coba lagi nanti."), 429
     public_id = "nova/music/%s/%s" % (u.player_id, secrets.token_hex(12))
     params = {"public_id": public_id, "timestamp": str(int(time.time()))}
