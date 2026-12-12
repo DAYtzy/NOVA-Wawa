@@ -1,6 +1,6 @@
 const $ = (s) => document.querySelector(s);
 const getToken = () => localStorage.getItem("nova_token");
-(() => { const animSeen = new Set(); const m = /^#join=([\w-]{6,16})$/.exec(location.hash); if (m) try { localStorage.setItem("nova_join", m[1]); } catch {} })();  // tautan undangan: simpan dulu, belum tentu sudah login
+(() => { const m = /^#join=([\w-]{6,16})$/.exec(location.hash); if (m) try { localStorage.setItem("nova_join", m[1]); } catch {} })();  // tautan undangan: simpan dulu, belum tentu sudah login
 
 async function api(path, opts = {}) {
   const headers = { "Content-Type": "application/json" };
@@ -87,9 +87,10 @@ function initLogin() {
 
 /* ---------- Dashboard: chat, grup, saluran, story, panggilan, profil ---------- */
 async function initDashboard() {
+  const animSeen = new Set();  // baris chat yang sudah pernah ditampilkan (untuk animasi sekali saja)
   if (!getToken()) return logout();
   let me;
-  try { me = (await api("/me")).user; } catch { return logout(); } loadAccountTheme();
+  try { me = (await api("/me")).user; } catch { return logout(); }
   const st = { contacts: [], rooms: [], stories: [], calls: [], cur: null, unread: {}, last: {}, lastT: {}, seen: {}, filter: "all", tab: "home" };
   const mk = (tag, txt, cls) => { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
   const hue = (n) => [...n].reduce((a, c) => a + c.charCodeAt(0), 0) * 37 % 360;
@@ -1778,6 +1779,7 @@ async function initDashboard() {
     refresh();
   }
   $("#bgbtn").onclick = openBgEditor;
+  loadAccountTheme();  // dipanggil di sini: semua variabel tema sudah terdeklarasi
   $("#thmbtn").onclick = openThemePicker;
   (() => { const _st = localStorage.getItem("nova_theme"); const id = _st === null ? "neon" : (_st || "violet"); $("#thmsub").textContent = id === "custom" ? "Custom" : (THEMES.find((x) => x.id === id) || {}).name || "Klasik"; })();
   $("#verifybtn").onclick = async () => { try { await api("/email/resend", { method: "POST" }); toast("Tautan verifikasi dikirim. Cek kotak masuk dan folder spam."); } catch (e) { toast(e.message); } };
