@@ -61,8 +61,6 @@ def init_db():
     _patch_column("user_meta", "banned_until", "TIMESTAMP")
     _patch_column("rooms", "badge", "VARCHAR(8)")
     _patch_column("priv_pref", "msg_vis", "VARCHAR(8)")
-    _patch_column("geo", "manual", "VARCHAR(2)")
-    _patch_column("geo", "manual_at", "TIMESTAMP")
 
 
 def _patch_audit_log():
@@ -334,5 +332,3 @@ class Geo(Base):  # negara perkiraan dari alamat IP (bukan lokasi tepat) + petun
     vpn = Column(Boolean, default=False)
     show_flag = Column(Boolean, default=True)
     updated_at = Column(DateTime)
-    manual = Column(String(2), default="")  # negara yang dipilih sendiri (diganti maksimal sekali seminggu)
-    manual_at = Column(DateTime)

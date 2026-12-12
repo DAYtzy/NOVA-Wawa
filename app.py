@@ -314,7 +314,7 @@ def ensure_official():
 ensure_official()
 
 
-EMPTY = {"avatar": "", "status": "", "cover": "", "public": True, "show_seen": True, "last_seen": None, "story_vis": "all", "seen_vis": "all", "msg_vis": "all", "email_ok": False, "country": "", "show_flag": True, "vpn": False}
+EMPTY = {"avatar": "", "status": "", "cover": "", "public": True, "show_seen": True, "last_seen": None, "story_vis": "all", "seen_vis": "all", "msg_vis": "all", "email_ok": False, "vpn": False}
 
 
 def vis_ok(vis, owner, viewer, mutual):
@@ -331,10 +331,6 @@ def prof(db, ids):
                                 show_seen=e.show_seen is not False, last_seen=e.last_seen)
     for x in db.query(EmailOk).filter(EmailOk.player_id.in_(ids)):
         out[x.player_id]["email_ok"] = True
-    for g in db.query(Geo).filter(Geo.player_id.in_(ids)):
-        out[g.player_id].update(country=(g.manual or g.country or ""), manual_country=g.manual or "",
-                                flag_next=(iso(g.manual_at + timedelta(days=7)) if g.manual_at else None),
-                                show_flag=g.show_flag is not False, vpn=bool(g.vpn))
     pp = {x.player_id: x for x in db.query(PrivPref).filter(PrivPref.player_id.in_(ids))}
     for i, d in out.items():
         x = pp.get(i)
@@ -349,9 +345,8 @@ def pub(u, pr, mine=False):
     o = {**u.public(), "verified": is_verified(u), "owner": is_owner(u), "mod": is_mod(u), "cc": is_cc(u), "resmi": is_resmi(u), "badge": badge_of(u)}
     if not mine:
         o.pop("birth_year", None)  # tahun lahir hanya terlihat oleh pemilik akun
-    o["flag"] = d["country"] if (mine or d["show_flag"]) else ""  # bendera negara; pemiliknya boleh menyembunyikan dari orang lain
     if mine:
-        o.update(show_flag=d["show_flag"], flag_next=d.get("flag_next"), flag_manual=d.get("manual_country", ""), avatar=d["avatar"], status=d["status"], cover=d["cover"], public=d["public"],
+        o.update(avatar=d["avatar"], status=d["status"], cover=d["cover"], public=d["public"],
                  show_seen=d["show_seen"], story_vis=d["story_vis"], seen_vis=d["seen_vis"], msg_vis=d["msg_vis"], mail=mailer.mail_ready(), email_verified=d["email_ok"], announce=_cache["announce"] or ANNOUNCE, is_owner=is_owner(u), is_mod=is_mod(u), is_staff=is_staff(u), official=OFFICIAL, cld=bool(cld_conf()))
     elif d["public"]:  # profil privat: foto & status disembunyikan dari orang lain
         o.update(avatar=d["avatar"], status=d["status"])
@@ -479,34 +474,6 @@ def change_password(db, u):
     db.commit()
     _cache["t"] = 0.0
     return jsonify(ok=True, token=make_token(u))
-
-
-FLAG_CC = set("""AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ
-CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR
-GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP
-KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ
-NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW""".split())
-FLAG_DAYS = 7
-BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
-
-
-@app.post("/api/flag")
-@authed
-def set_flag(db, u):
-    cc = str((request.get_json(silent=True) or {}).get("cc") or "").strip().upper()
-    if cc not in FLAG_CC:
-        return jsonify(error="Negara tidak dikenal."), 400
-    g = db.get(Geo, u.player_id) or Geo(player_id=u.player_id, country="", tz="", vpn=False, show_flag=True)
-    db.add(g)
-    now = datetime.utcnow()
-    if g.manual_at and now - g.manual_at < timedelta(days=FLAG_DAYS):
-        nxt = g.manual_at + timedelta(days=FLAG_DAYS)
-        return jsonify(error="Bendera hanya bisa diganti sekali seminggu. Bisa diganti lagi mulai %d %s %d." % (nxt.day, BULAN[nxt.month - 1], nxt.year)), 429
-    g.manual = cc
-    g.manual_at = now
-    g.updated_at = now
-    db.commit()
-    return jsonify(country=cc, flag_next=iso(now + timedelta(days=FLAG_DAYS)))
 
 
 @app.get("/api/me")
@@ -1481,9 +1448,6 @@ def profile_post(db, u):
         e.public = bool(d["public"])
     if "show_seen" in d:
         e.show_seen = bool(d["show_seen"])
-    if "show_flag" in d:
-        g = db.get(Geo, u.player_id) or Geo(player_id=u.player_id, country="", tz="", vpn=False)
-        g.show_flag = bool(d["show_flag"])
         db.add(g)
     if d.get("msg_vis") in ("all", "contacts"):
         pm = db.get(PrivPref, u.player_id) or PrivPref(player_id=u.player_id, story_vis="all", seen_vis="all", msg_vis="all")
