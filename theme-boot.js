@@ -12,6 +12,19 @@
     root.style.setProperty("--anim-speed", String(speed / 100));
     try { localStorage.setItem("nova_th_anim", JSON.stringify({ anim: name, speed: speed })); } catch (e) {}
   };
+  window.novaSetItem = function (it) {
+    it = it || {};
+    var hex = function (v) { return typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v) ? v : ""; };
+    var num = function (v, lo, hi) { return v === null || v === undefined || v === "" ? null : clamp(v, lo, hi, null); };
+    var item = { bg: hex(it.bg), r: num(it.r, 0, 28), bw: num(it.bw, 0, 3), bdc: hex(it.bdc), sh: num(it.sh, 0, 100) };
+    var set = function (name, val) { if (val === "") root.style.removeProperty(name); else root.style.setProperty(name, val); };
+    set("--item-bg", item.bg);
+    set("--item-r", item.r === null ? "" : item.r + "px");
+    set("--item-bw", item.bw === null ? "" : item.bw + "px");
+    set("--item-bdc", item.bdc);
+    set("--item-sh", item.sh === null ? "" : "0 6px 18px rgba(0,0,0," + (item.sh / 250).toFixed(2) + ")");
+    try { localStorage.setItem("nova_th_item", JSON.stringify(item)); } catch (e) {}
+  };
   window.novaSetBg = function (b) {
     b = b || {};
     var type = b.type === "image" || b.type === "video" ? b.type : "none";
@@ -44,6 +57,7 @@
     if (ft) root.style.setProperty("--c-font", ft);
     if (ns) root.setAttribute("data-nav", ns);
     window.novaSetAnim(JSON.parse(get("nova_th_anim") || "null") || {});
+    window.novaSetItem(JSON.parse(get("nova_th_item") || "null") || {});
   } catch (e) {}
   document.addEventListener("DOMContentLoaded", function () {
     try { window.novaSetBg(JSON.parse(get("nova_th_bg") || "null") || {}); } catch (e) {}

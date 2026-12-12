@@ -680,3 +680,10 @@ html[data-anim="pop"] .card2{animation-name:nova-pop}
 html[data-anim="slide"] .card2{animation-name:nova-slide}
 html[data-anim="float"] .card2{animation:nova-float calc(3s / var(--anim-speed,1)) ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){html[data-anim] *{animation:none!important;transition:none!important}}
+
+/* ---------- baris chat (kelas .item): warna, sudut, garis, bayangan, animasi ---------- */
+.item{background:var(--item-bg,var(--card));border:var(--item-bw,1px) solid var(--item-bdc,var(--bd));border-radius:var(--item-r,var(--r-md));box-shadow:var(--item-sh,0 6px 18px var(--shadow))}
+html[data-anim="fade"] .item.nova-new{animation:nova-fade calc(.5s / var(--anim-speed,1)) backwards}
+html[data-anim="pop"] .item.nova-new{animation:nova-pop calc(.5s / var(--anim-speed,1)) backwards}
+html[data-anim="slide"] .item.nova-new{animation:nova-slide calc(.5s / var(--anim-speed,1)) backwards}
+html[data-anim="float"] .item{animation:nova-float calc(3s / var(--anim-speed,1)) ease-in-out infinite}

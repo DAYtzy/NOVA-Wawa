@@ -1,6 +1,6 @@
 const $ = (s) => document.querySelector(s);
 const getToken = () => localStorage.getItem("nova_token");
-(() => { const m = /^#join=([\w-]{6,16})$/.exec(location.hash); if (m) try { localStorage.setItem("nova_join", m[1]); } catch {} })();  // tautan undangan: simpan dulu, belum tentu sudah login
+(() => { const animSeen = new Set(); const m = /^#join=([\w-]{6,16})$/.exec(location.hash); if (m) try { localStorage.setItem("nova_join", m[1]); } catch {} })();  // tautan undangan: simpan dulu, belum tentu sudah login
 
 async function api(path, opts = {}) {
   const headers = { "Content-Type": "application/json" };
@@ -257,6 +257,8 @@ async function initDashboard() {
     $("#empty-list").textContent = E.length ? "Tidak ada chat yang cocok." : "Belum ada chat. Tap + lalu masukkan ID temanmu untuk menyimpannya.";
     $("#list").replaceChildren(...F.map((e) => row(e.i, e.n, (st.cpins.has(e.p) ? "📌 " : "") + lastText(st.last[e.p]) || (e.k === "dm" ? e.p : e.k === "group" ? "Grup" : "Saluran"), () => open(e.p),
       { time: st.lastT[e.p] ? short(st.lastT[e.p]) : "", badge: st.unread[e.p] || "", vb: e.bdg, tag: e.tag, avEl: e.k === "dm" ? null : chAv(e.k, e.i, e.n), online: e.k === "dm" && !!(st.seen[e.p] && st.seen[e.p].online) })));
+    const lis = $("#list").children;
+    F.forEach((e, i) => { const li = lis[i]; if (li && !animSeen.has(e.p)) { animSeen.add(e.p); li.classList.add("nova-new"); } });
 
     /* Pembaruan: kartu status */
     const card = (o, label, onclick) => {
@@ -1599,16 +1601,18 @@ async function initDashboard() {
     back.addEventListener("pointerdown", (e) => { if (e.target === back) done(); });
     ok.focus();
   }
-  // ---------- tema pribadi per akun (latar foto/video + animasi) ----------
+  // ---------- tema pribadi per akun (latar, animasi, baris chat) ----------
   let savedTheme = null, themeLoading = false, themeSaveTimer = null;
   const TH_LIMIT = { image: 5 * 1024 * 1024, video: 10 * 1024 * 1024 };
   const TH_ANIMS = [["none", "Tanpa animasi"], ["fade", "Muncul pelan"], ["pop", "Pop"], ["slide", "Geser naik"], ["float", "Mengambang"]];
+  const ITEM_DEFAULT = { bg: "", r: null, bw: null, bdc: "", sh: null };
   const FONT_STACK = {};
   FONTS.forEach((f) => { FONT_STACK[f.id] = f.stack; });
   const readLS = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") || d; } catch { return d; } };
   const setBg = (b) => { if (window.novaSetBg) window.novaSetBg(b); };
   const setAnim = (a) => { if (window.novaSetAnim) window.novaSetAnim(a); };
-  function themeSnapshot(bg, anim) {
+  const setItem = (it) => { if (window.novaSetItem) window.novaSetItem(it); };
+  function themeSnapshot(bg, anim, item) {
     const g = (k) => localStorage.getItem(k), t = g("nova_theme"), fstack = g("nova_theme_font") || "";
     const sv = savedTheme || {};
     return {
@@ -1617,6 +1621,7 @@ async function initDashboard() {
       font: (FONTS.find((f) => f.stack === fstack) || { id: "" }).id,
       bg: bg || sv.bg || { type: "none" },
       anim: anim || sv.anim || { anim: "none", speed: 100 },
+      item: item || sv.item || ITEM_DEFAULT,
     };
   }
   function updateBgSub() {
@@ -1644,6 +1649,7 @@ async function initDashboard() {
         applyInk(r.ink || "");
         setBg(r.bg || {});
         setAnim(r.anim || {});
+        setItem(r.item || {});
       }
     } catch {} finally { themeLoading = false; updateBgSub(); }
   }
@@ -1657,8 +1663,8 @@ async function initDashboard() {
     });
   }
   function openBgEditor() {
-    const start = { bg: readLS("nova_th_bg", { type: "none" }), anim: readLS("nova_th_anim", { anim: "none", speed: 100 }) };
-    let bg = { ...start.bg }, anim = { ...start.anim }, busy = false;
+    const start = { bg: readLS("nova_th_bg", { type: "none" }), anim: readLS("nova_th_anim", { anim: "none", speed: 100 }), item: readLS("nova_th_item", ITEM_DEFAULT) };
+    let bg = { ...start.bg }, anim = { ...start.anim }, item = { ...ITEM_DEFAULT, ...start.item }, busy = false;
     const back = mk("div", null, "dlg-back"), box = mk("div", null, "dlg");
     box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
     const bgBtn = (label, fn) => { const b = mk("button", label, "btn ghost"); b.type = "button"; b.onclick = fn; return b; };
@@ -1679,6 +1685,15 @@ async function initDashboard() {
       wrap.append(inp, out);
       return { wrap, inp };
     };
+    const colorRow = (label, value, on) => {
+      const wrap = mk("div", label + " ", "dlg-l"), inp = document.createElement("input"), rst = mk("button", "Standar", "btn ghost");
+      inp.type = "color"; inp.value = value || "#888888";
+      rst.type = "button"; rst.style.marginLeft = ".4rem";
+      inp.addEventListener("input", () => on(inp.value));
+      rst.onclick = () => { inp.value = "#888888"; on(""); };
+      wrap.append(inp, rst);
+      return { wrap, inp };
+    };
     const op = rng("Kepekatan", 10, 100, bg.opacity || 100, (v) => { bg.opacity = v; setBg(bg); });
     const bl = rng("Blur", 0, 20, bg.blur || 0, (v) => { bg.blur = v; setBg(bg); });
     const sel = document.createElement("select");
@@ -1686,6 +1701,11 @@ async function initDashboard() {
     sel.value = anim.anim || "none";
     sel.onchange = () => { anim.anim = sel.value; setAnim(anim); };
     const spd = rng("Kecepatan", 50, 200, anim.speed || 100, (v) => { anim.speed = v; setAnim(anim); });
+    const cCard = colorRow("Warna kartu", item.bg, (v) => { item.bg = v; setItem(item); });
+    const cRad = rng("Bentuk sudut", 0, 28, item.r == null ? 14 : item.r, (v) => { item.r = v; setItem(item); });
+    const cBw = rng("Garis tepi", 0, 3, item.bw == null ? 1 : item.bw, (v) => { item.bw = v; setItem(item); });
+    const cBdc = colorRow("Warna garis", item.bdc, (v) => { item.bdc = v; setItem(item); });
+    const cSh = rng("Bayangan", 0, 100, item.sh == null ? 50 : item.sh, (v) => { item.sh = v; setItem(item); });
     const bSave = mk("button", "Simpan", "btn full"), bReset = mk("button", "Kembalikan standar", "btn full ghost"), bCancel = mk("button", "Batal", "btn full ghost");
     [bSave, bReset, bCancel].forEach((b) => { b.type = "button"; });
     const acts = mk("div");
@@ -1693,7 +1713,9 @@ async function initDashboard() {
     acts.append(bSave, bReset, bCancel);
     box.append(mk("h2", "Latar & animasi"), mk("p", "Hanya kamu yang bisa melihat tampilan ini.", "dlg-d"),
       mk("p", "Latar", "dlg-l"), bRow, status, op.wrap, bl.wrap,
-      mk("p", "Animasi", "dlg-l"), sel, spd.wrap, acts);
+      mk("p", "Animasi (juga berlaku untuk baris chat)", "dlg-l"), sel, spd.wrap,
+      mk("p", "Baris chat", "dlg-l"), cCard.wrap, cRad.wrap, cBw.wrap, cBdc.wrap, cSh.wrap,
+      acts);
     back.append(box);
     document.body.append(back);
     function refresh() {
@@ -1708,7 +1730,7 @@ async function initDashboard() {
     function revert() {
       if (busy) return;
       discardDraft();
-      setBg(start.bg); setAnim(start.anim);
+      setBg(start.bg); setAnim(start.anim); setItem(start.item);
       back.remove();
     }
     async function pickFile(file, kind) {
@@ -1733,7 +1755,10 @@ async function initDashboard() {
     bReset.onclick = () => {
       bg = { type: "none", opacity: 100, blur: 0 }; anim = { anim: "none", speed: 100 };
       setBg(bg); setAnim(anim); sel.value = "none";
-      [[op, 100], [bl, 0], [spd, 100]].forEach(([c, v]) => { c.inp.value = String(v); c.inp.dispatchEvent(new Event("input")); });
+      [[op, 100], [bl, 0], [spd, 100], [cRad, 14], [cBw, 1], [cSh, 50]].forEach(([c, v]) => { c.inp.value = String(v); c.inp.dispatchEvent(new Event("input")); });
+      item = { ...ITEM_DEFAULT };
+      setItem(item);
+      cCard.inp.value = "#888888"; cBdc.inp.value = "#888888";
       refresh();
     };
     bCancel.onclick = revert;
@@ -1741,9 +1766,9 @@ async function initDashboard() {
     bSave.onclick = async () => {
       busy = true; refresh();
       try {
-        const res = await api("/theme", { method: "POST", body: JSON.stringify(themeSnapshot(bg, anim)) });
+        const res = await api("/theme", { method: "POST", body: JSON.stringify(themeSnapshot(bg, anim, item)) });
         savedTheme = res.theme;
-        setBg(savedTheme.bg); setAnim(savedTheme.anim);
+        setBg(savedTheme.bg); setAnim(savedTheme.anim); setItem(savedTheme.item || {});
         updateBgSub();
         toast("Tampilan tersimpan.");
         back.remove();

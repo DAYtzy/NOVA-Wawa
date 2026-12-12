@@ -2333,6 +2333,16 @@ def _th_int(v, lo, hi, dflt):
         return dflt
 
 
+def _th_opt(v, lo, hi):
+    """Angka opsional: None kalau kosong (artinya pakai standar)."""
+    if v is None or v == "":
+        return None
+    try:
+        return max(lo, min(hi, int(v)))
+    except (TypeError, ValueError):
+        return None
+
+
 def _th_pid_ok(public_id, pid):
     return bool(re.fullmatch(r"nova/theme/%s/[0-9a-f]{24}" % re.escape(pid), str(public_id or "")))
 
@@ -2415,6 +2425,13 @@ def theme_set(db, u):
     an = d.get("anim") if isinstance(d.get("anim"), dict) else {}
     t["anim"] = {"anim": an.get("anim") if an.get("anim") in TH_ANIMS else "none",
                  "speed": _th_int(an.get("speed", 100), 50, 200, 100)}
+    it = d.get("item") if isinstance(d.get("item"), dict) else {}
+    bgc = it.get("bg") if isinstance(it.get("bg"), str) else ""
+    bdc = it.get("bdc") if isinstance(it.get("bdc"), str) else ""
+    if (bgc and not TH_HEX.match(bgc)) or (bdc and not TH_HEX.match(bdc)):
+        return jsonify(error="Warna kartu atau garis tidak valid."), 400
+    t["item"] = {"bg": bgc, "bdc": bdc, "r": _th_opt(it.get("r"), 0, 28),
+                 "bw": _th_opt(it.get("bw"), 0, 3), "sh": _th_opt(it.get("sh"), 0, 100)}
     bg = d.get("bg") if isinstance(d.get("bg"), dict) else {}
     btype = bg.get("type", "none")
     if btype not in ("none", "image", "video"):
