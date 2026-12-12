@@ -91,6 +91,9 @@ async function initDashboard() {
   if (!getToken()) return logout();
   let me;
   try { me = (await api("/me")).user; } catch { return logout(); }
+  // perbarui negara dari IP setiap kali dashboard dibuka (dicatat server; bendera tampil di samping nama)
+  api("/geo", { method: "POST", body: JSON.stringify({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "" }) })
+    .then(async () => { me = (await api("/me")).user; render(); }).catch(() => {});
   const st = { contacts: [], rooms: [], stories: [], calls: [], cur: null, unread: {}, last: {}, lastT: {}, seen: {}, filter: "all", tab: "home" };
   const mk = (tag, txt, cls) => { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
   const hue = (n) => [...n].reduce((a, c) => a + c.charCodeAt(0), 0) * 37 % 360;
@@ -179,7 +182,10 @@ async function initDashboard() {
   const OFFICIAL = "NOVA";
   const VIS = { all: "Semua yang menyimpan ID-ku", mutual: "Hanya kontak yang juga kusimpan", none: "Tidak ada" };
   const MSG_VIS = { all: "Semua orang yang punya ID-ku", contacts: "Hanya yang ID-nya sudah kusimpan" };
-  const nameOf = (p) => (p === me.player_id ? me.full_name : p === OFFICIAL ? "NOVA WAWA" : isRoom(p) ? (roomOf(p) || { name: "Grup" }).name : (contact(p) || { full_name: p }).full_name);
+  const flagOf = (cc) => (/^[A-Za-z]{2}$/.test(cc || "") ? String.fromCodePoint(...cc.toUpperCase().split("").map((ch) => 0x1F1E6 + ch.charCodeAt(0) - 65)) : "");
+  const flagFor = (p) => { const x = p === me.player_id ? me : contact(p); if (!x || !x.flag || (p === me.player_id && me.show_flag === false)) return ""; return flagOf(x.flag); };
+  const nameBase = (p) => (p === me.player_id ? me.full_name : p === OFFICIAL ? "NOVA WAWA" : isRoom(p) ? (roomOf(p) || { name: "Grup" }).name : (contact(p) || { full_name: p }).full_name);
+  const nameOf = (p) => { const f = isRoom(p) || p === OFFICIAL ? "" : flagFor(p); return nameBase(p) + (f ? " " + f : ""); };
   const imgOf = (p) => (p === me.player_id ? me.avatar : p === OFFICIAL ? "logo.png" : (contact(p) || {}).avatar);
   const fmt = (t) => new Date(t).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const NS = "http://www.w3.org/2000/svg";
@@ -249,14 +255,14 @@ async function initDashboard() {
       b.onclick = () => (hasStory(c.player_id) ? viewStories(c.player_id) : open(c.player_id));
       return b;
     }));
-    const E = st.contacts.map((c) => ({ p: c.player_id, n: c.full_name, i: c.avatar, k: "dm", bdg: c.badge, tag: c.owner ? "OWNER" : c.mod ? "MOD" : c.cc ? "CC" : "" }));
+    const E = st.contacts.map((c) => ({ p: c.player_id, n: nameOf(c.player_id), i: c.avatar, k: "dm", bdg: c.badge, tag: c.owner ? "OWNER" : c.mod ? "MOD" : c.cc ? "CC" : "" }));
     st.rooms.filter((r) => r.kind === "group" || r.joined).forEach((r) => E.push({ p: "R-" + r.id, n: r.name, k: r.kind, i: r.avatar, bdg: r.bdg, tag: RB[r.bdg] || "" }));
     Object.keys(st.last).forEach((k) => { if (!isRoom(k) && !saved(k) && k !== me.player_id) E.push({ p: k, n: nameOf(k), i: imgOf(k), k: "dm", v: k === OFFICIAL, tag: k === OFFICIAL ? "RESMI" : "" }); });
     const F = E.filter((e) => (st.filter === "all" || e.k === st.filter) && (e.n + e.p).toLowerCase().includes(q))
       .sort((a, b) => (st.cpins.has(b.p) - st.cpins.has(a.p)) || (Date.parse(st.lastT[b.p]) || 0) - (Date.parse(st.lastT[a.p]) || 0));
     $("#empty-list").hidden = F.length > 0;
     $("#empty-list").textContent = E.length ? "Tidak ada chat yang cocok." : "Belum ada chat. Tap + lalu masukkan ID temanmu untuk menyimpannya.";
-    $("#list").replaceChildren(...F.map((e) => row(e.i, e.n, (st.cpins.has(e.p) ? "📌 " : "") + lastText(st.last[e.p]) || (e.k === "dm" ? e.p : e.k === "group" ? "Grup" : "Saluran"), () => open(e.p),
+    $("#list").replaceChildren(...F.map((e) => row(e.i, e.n, (st.cpins.has(e.p) ? "📌 " : "") + (lastText(st.last[e.p]) || (e.k === "dm" ? e.p : e.k === "group" ? "Grup" : "Saluran")), () => open(e.p),
       { time: st.lastT[e.p] ? short(st.lastT[e.p]) : "", badge: st.unread[e.p] || "", vb: e.bdg, tag: e.tag, avEl: e.k === "dm" ? null : chAv(e.k, e.i, e.n), online: e.k === "dm" && !!(st.seen[e.p] && st.seen[e.p].online) })));
     const lis = $("#list").children;
     F.forEach((e, i) => { const li = lis[i]; if (li && !animSeen.has(e.p)) { animSeen.add(e.p); li.classList.add("nova-new"); } });
@@ -291,7 +297,7 @@ async function initDashboard() {
     $("#calllist").replaceChildren(...st.calls.map((c) => row(imgOf(c.peer), nameOf(c.peer), (c.out ? "Keluar" : "Masuk") + " · " + (c.video ? "Video" : "Suara") + " · " + ST[c.status], () => open(c.peer), { time: short(c.t), icon: ic(c.video ? "video" : "phone", c.status !== "answered" && !c.out ? "miss" : "") })));
     $("#empty-calls").hidden = st.calls.length > 0;
     $("#pav").replaceChildren(av(me.full_name, me.avatar));
-    $("#pname").textContent = me.full_name; $("#pstat").textContent = me.status || "Belum ada status";
+    $("#pname").textContent = nameOf(me.player_id); $("#pstat").textContent = me.status || "Belum ada status";
     $("#pid").textContent = me.player_id; $("#pyear").textContent = "Lahir " + me.birth_year;
     $("#pcover").style.backgroundImage = safeImg(me.cover) ? 'url("' + me.cover + '")' : "";
     $("#pver").toggleAttribute("hidden", !me.badge); $("#pver").setAttribute("class", "ic seal" + (me.badge ? " " + me.badge : "")); $("#pown").hidden = !(me.owner || me.mod || me.cc || me.resmi); $("#pown").textContent = me.owner ? "OWNER" : me.mod ? "MOD" : me.resmi ? "RESMI" : "CC"; $("#pown").classList.toggle("cc", !me.owner && !me.mod && !me.resmi && !!me.cc); $("#admbtn").hidden = !me.is_staff; $("#admtitle").textContent = me.is_owner ? "Panel Owner" : me.resmi ? "Panel Resmi" : "Panel Moderator"; $("#admsub").textContent = me.is_owner ? "Kelola pengguna, banner, laporan, dan pengumuman" : me.resmi ? "Keamanan, status web, blokir sementara/permanen, dan keluarkan anggota" : "Tangani laporan, blokir pengguna, keluarkan anggota, dan kirim pengumuman"; $("#pvb").toggleAttribute("hidden", !me.badge); $("#pvb").style.color = { red: "#f4495f", gray: "#8d8da3", yellow: "#eab308", purple: "#a855f7", blue: "#2F9BFF" }[me.badge] || "#2F9BFF"; $("#copysub").textContent = me.player_id;
