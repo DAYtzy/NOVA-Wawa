@@ -1248,12 +1248,10 @@ async function initDashboard() {
         row.append(name, mk("small", fmtMs(t.dur)), play, del);
         return row;
       }) : [mk("p", "Belum ada lagu. Tambahkan lagu dari perangkatmu.", "dlg-d")]));
-      if (!busy) status.textContent = "Maks " + (music.max || 30) + " lagu, " + (music.mb || 12) + " MB dan " + Math.round((music.sec || 480) / 60) + " menit per lagu (MP3, M4A, AAC, OGG, WAV). Bisa pilih banyak sekaligus.";
+      if (!busy) status.textContent = "Maks " + (music.max || 30) + " lagu, " + (music.mb || 12) + " MB per lagu (MP3, M4A, AAC, OGG, WAV). Bisa pilih banyak sekaligus.";
     };
     const uploadOne = async (file) => {
       if (file.size > (music.mb || 12) * 1024 * 1024) throw new Error("lebih dari " + (music.mb || 12) + " MB");
-      const dur = await new Promise((res) => { const a = document.createElement("audio"); a.preload = "metadata"; a.onloadedmetadata = () => { URL.revokeObjectURL(a.src); res(a.duration); }; a.onerror = () => res(NaN); a.src = URL.createObjectURL(file); });
-      if (!(dur > 0 && dur <= (music.sec || 480))) throw new Error("lebih dari " + Math.round((music.sec || 480) / 60) + " menit");
       const sg = await api("/music/sign", { method: "POST", body: "{}" });
       const fd = new FormData(); fd.append("file", file);
       Object.entries(sg.fields).forEach(([k, v]) => fd.append(k, v));

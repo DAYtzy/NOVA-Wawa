@@ -2487,7 +2487,6 @@ def theme_discard(db, u):
 # ---------- musik: lagu sendiri, diputar di dashboard (bisa dihidupkan/dimatikan) ----------
 MUSIC_MAX = 30           # jumlah lagu per akun
 MUSIC_MB = 12             # ukuran maksimal per lagu
-MUSIC_SEC = 480          # durasi maksimal per lagu (8 menit)
 MUSIC_EXT = {"mp3", "m4a", "aac", "ogg", "wav"}
 
 
@@ -2500,7 +2499,7 @@ def _mu_on(db, pid):
 @authed
 def music_get(db, u):
     rows = db.query(Track).filter_by(owner=u.player_id).order_by(Track.id).all()
-    return jsonify(on=_mu_on(db, u.player_id), max=MUSIC_MAX, mb=MUSIC_MB, sec=MUSIC_SEC,
+    return jsonify(on=_mu_on(db, u.player_id), max=MUSIC_MAX, mb=MUSIC_MB,
                    tracks=[{"id": t.id, "title": t.title, "url": t.url, "dur": t.dur or 0} for t in rows])
 
 
@@ -2549,10 +2548,10 @@ def music_add(db, u):
     size = int(info.get("bytes") or 0)
     dur = float(info.get("duration") or 0)
     url = str(info.get("secure_url") or "")
-    if (fmt not in MUSIC_EXT or size > MUSIC_MB * 1024 * 1024 or not (0 < dur <= MUSIC_SEC + 1)
+    if (fmt not in MUSIC_EXT or size > MUSIC_MB * 1024 * 1024
             or not url.startswith("https://res.cloudinary.com/")):
         cld_destroy_pid(pid_, "video")
-        return jsonify(error="Lagu harus MP3/M4A/AAC/OGG/WAV, maks %d MB dan %d menit." % (MUSIC_MB, MUSIC_SEC // 60)), 400
+        return jsonify(error="Lagu harus MP3/M4A/AAC/OGG/WAV, maks %d MB." % MUSIC_MB), 400
     title = " ".join(str(d.get("title") or "").split())[:80] or "Lagu"
     t = Track(owner=u.player_id, title=title, public_id=pid_, url=url, dur=int(dur), size=size, created_at=datetime.utcnow())
     db.add(t)
