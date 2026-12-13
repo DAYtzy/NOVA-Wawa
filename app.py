@@ -398,10 +398,8 @@ def otp_issue(db, email, purpose, payload=""):
     db.add(OtpCode(email=email, purpose=purpose, code_hash=otp_hash(email, purpose, code), payload=payload or "",
                    attempts=0, expires_at=now + timedelta(seconds=OTP_TTL), created_at=now))
     db.commit()
-    aksi = "masuk" if purpose == "login" else "mendaftar"
-    return mailer.send_mail(email, "Kode %s NOVA WAWA" % ("masuk" if purpose == "login" else "daftar"),
-                            "Kode kamu: %s\n\nKode berlaku 10 menit dan hanya bisa dipakai sekali. Jangan bagikan kode ini ke siapa pun.\n"
-                            "Kalau kamu tidak sedang %s di NOVA WAWA, abaikan email ini." % (code, aksi))
+    teks, html = mailer.otp_email(code, purpose)
+    return mailer.send_mail(email, "Kode %s NOVA WAWA" % ("masuk" if purpose == "login" else "daftar"), teks, html)
 
 
 def otp_check(db, email, purpose, code):
