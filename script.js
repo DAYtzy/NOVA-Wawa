@@ -1186,26 +1186,27 @@ async function initDashboard() {
   $("#pavb").onclick = () => $("#pphoto").click();
   $("#pdel").onclick = () => saveProfile({ avatar: "" });
   // ---------- musik: lagu sendiri, diputar di dashboard (bisa dihidupkan/dimatikan) ----------
-  let music = { on: true, tracks: [], max: 10 }, mIdx = -1;
+  let music = { on: true, tracks: [], max: 10 }, mIdx = -1, queue = [], qSrc = "own";
   const aud = new Audio(); aud.preload = "metadata";
   const fmtMs = (s) => { s = Math.max(0, Math.floor(+s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
   function musicUI() {
-    $("#mbar").hidden = !(music.on && music.tracks.length > 0);
+    $("#mbar").hidden = !(music.on && queue.length > 0);
     $("#swmusic").setAttribute("aria-checked", String(music.on));
     $("#musicsub").textContent = music.tracks.length ? music.tracks.length + " lagu · " + (music.on ? "aktif" : "mati") : "Belum ada lagu";
-    const cur = mIdx >= 0 && music.tracks[mIdx] ? music.tracks[mIdx] : music.tracks[0];
-    $("#mtitle").textContent = cur ? cur.title : "Belum ada lagu";
+    const cur = mIdx >= 0 && queue[mIdx] ? queue[mIdx] : queue[0];
+    $("#mtitle").textContent = cur ? (cur.artist ? cur.title + " — " + cur.artist : cur.title) : "Belum ada lagu";
     $("#mplay").textContent = aud.paused ? "▶" : "⏸";
   }
   function playAt(i) {
-    if (!music.tracks.length) return;
-    mIdx = (i + music.tracks.length) % music.tracks.length;
-    aud.src = music.tracks[mIdx].url;
+    if (!queue.length) return;
+    mIdx = (i + queue.length) % queue.length;
+    aud.src = queue[mIdx].url;
     aud.play().catch(() => toast("Tekan ▶ untuk memutar lagu."));
     musicUI();
   }
   async function loadMusic() {
     try { const r = await api("/music"); music = { ...music, ...r }; } catch {}
+    if (qSrc === "own") queue = music.tracks;
     musicUI();
   }
   $("#mplay").onclick = () => { if (mIdx < 0) return playAt(0); if (aud.paused) aud.play().catch(() => {}); else aud.pause(); musicUI(); };
@@ -1225,7 +1226,7 @@ async function initDashboard() {
     } catch (e) { toast(e.message || "Gagal mengubah musik."); }
   };
   async function removeTrack(id) {
-    if (mIdx >= 0 && music.tracks[mIdx] && music.tracks[mIdx].id === id) { aud.pause(); aud.removeAttribute("src"); mIdx = -1; }
+    if (qSrc === "own" && mIdx >= 0 && queue[mIdx] && queue[mIdx].id === id) { aud.pause(); aud.removeAttribute("src"); mIdx = -1; }
     try { await api("/music/delete", { method: "POST", body: JSON.stringify({ id }) }); } catch (e) { toast(e.message || "Gagal menghapus lagu."); }
     await loadMusic();
   }
@@ -1243,7 +1244,7 @@ async function initDashboard() {
       list.replaceChildren(...(music.tracks.length ? music.tracks.map((t, i) => {
         const row = mk("div"); row.style.cssText = "display:flex;align-items:center;gap:.4rem";
         const name = mk("span", t.title); name.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
-        const play = mk("button", "▶", "btn ghost"); play.type = "button"; play.onclick = () => playAt(i);
+        const play = mk("button", "▶", "btn ghost"); play.type = "button"; play.onclick = () => { queue = music.tracks; qSrc = "own"; playAt(i); };
         const del = mk("button", "Hapus", "btn ghost"); del.type = "button"; del.onclick = () => removeTrack(t.id).then(draw);
         row.append(name, mk("small", fmtMs(t.dur)), play, del);
         return row;
@@ -1283,7 +1284,72 @@ async function initDashboard() {
     back.append(box); document.body.append(back);
     draw();
   }
+  function playList(list, i, src) { queue = list; qSrc = src; playAt(i); }
+  async function openLibrary() {
+    let lib;
+    try { lib = await api("/library"); } catch (e) { return toast(e.message || "Gagal memuat perpustakaan."); }
+    const back = mk("div", null, "dlg-back"), box = mk("div", null, "dlg");
+    box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
+    const list = mk("div"); list.style.cssText = "display:grid;gap:.4rem;max-height:40vh;overflow:auto";
+    const hint = "Lagu berlisensi bebas. Sebutkan artis dan sumbernya saat memakainya ulang.";
+    const status = mk("p", hint, "dlg-d");
+    const drawList = () => {
+      list.replaceChildren(...(lib.tracks.length ? lib.tracks.map((t, i) => {
+        const row = mk("div"); row.style.cssText = "display:flex;align-items:center;gap:.4rem";
+        const info = mk("div"); info.style.cssText = "flex:1;min-width:0;overflow:hidden";
+        info.append(mk("b", t.title), mk("small", (t.artist || "") + " · " + (t.license || "")));
+        const play = mk("button", "▶", "btn ghost"); play.type = "button"; play.onclick = () => playList(lib.tracks, i, "lib");
+        row.append(info, play);
+        if (t.source) { const a = document.createElement("a"); a.href = t.source; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "Sumber"; row.append(a); }
+        if (lib.owner) {
+          const del = mk("button", "Hapus", "btn ghost"); del.type = "button";
+          del.onclick = async () => { try { await api("/library/delete", { method: "POST", body: JSON.stringify({ id: t.id }) }); lib = await api("/library"); drawList(); } catch (e) { toast(e.message || "Gagal menghapus."); } };
+          row.append(del);
+        }
+        return row;
+      }) : [mk("p", "Belum ada lagu di perpustakaan.", "dlg-d")]));
+    };
+    box.append(mk("h2", "Perpustakaan lagu bebas"), status, list);
+    if (lib.owner) {
+      const form = mk("div"); form.style.cssText = "display:grid;gap:.4rem;margin-top:.6rem";
+      const fTitle = Object.assign(document.createElement("input"), { placeholder: "Judul lagu", maxLength: 120 });
+      const fArtist = Object.assign(document.createElement("input"), { placeholder: "Nama artis (wajib)", maxLength: 120 });
+      const fSource = Object.assign(document.createElement("input"), { placeholder: "Link sumber https://... (wajib)", maxLength: 300 });
+      const fLic = document.createElement("select");
+      lib.licenses.forEach((l) => { const o = document.createElement("option"); o.value = l; o.textContent = l; fLic.append(o); });
+      const fFile = document.createElement("input"); fFile.type = "file"; fFile.accept = "audio/*";
+      const bUp = mk("button", "Unggah lagu bebas", "btn"); bUp.type = "button";
+      bUp.onclick = async () => {
+        const f = fFile.files[0];
+        if (!f) return toast("Pilih berkas lagu dulu.");
+        if (!fArtist.value.trim()) return toast("Nama artis wajib diisi.");
+        if (!/^https:\/\//.test(fSource.value.trim())) return toast("Link sumber harus https://");
+        if (f.size > 12 * 1024 * 1024) return toast("Lagu maksimal 12 MB.");
+        bUp.disabled = true; status.textContent = "Mengunggah...";
+        try {
+          const sg = await api("/library/sign", { method: "POST", body: "{}" });
+          const fd = new FormData(); fd.append("file", f);
+          Object.entries(sg.fields).forEach(([k, v]) => fd.append(k, v));
+          const up = await (await fetch(sg.upload_url, { method: "POST", body: fd })).json();
+          if (!up.public_id && !up.secure_url) throw new Error("Upload gagal, coba lagi.");
+          await api("/library", { method: "POST", body: JSON.stringify({ public_id: sg.public_id, title: fTitle.value.trim() || f.name.replace(/\.[^.]+$/, ""), artist: fArtist.value.trim(), license: fLic.value, source: fSource.value.trim() }) });
+          lib = await api("/library"); drawList();
+          toast("Lagu ditambahkan ke perpustakaan.");
+          fFile.value = ""; fTitle.value = ""; fArtist.value = ""; fSource.value = "";
+        } catch (e) { toast(e.message || "Gagal menambah lagu."); }
+        finally { bUp.disabled = false; status.textContent = hint; }
+      };
+      form.append(fTitle, fArtist, fSource, fLic, fFile, bUp);
+      box.append(form);
+    }
+    const close = mk("button", "Tutup", "btn full ghost"); close.type = "button"; close.onclick = () => back.remove();
+    box.append(close);
+    back.addEventListener("click", (e) => { if (e.target === back) back.remove(); });
+    back.append(box); document.body.append(back);
+    drawList();
+  }
   $("#musicbtn").onclick = openMusicDialog;
+  $("#libbtn").onclick = openLibrary;
   loadMusic();
   $("#pst").onclick = async () => {
     const r = await dialog({ title: "Ubah profil", fields: [{ name: "n", label: "Nama", value: me.full_name || "", max: 60, required: true }, { name: "s", label: "Status kamu", value: me.status || "", max: 80, placeholder: "Contoh: sibuk" }], ok: "Simpan" });

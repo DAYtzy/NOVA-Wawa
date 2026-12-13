@@ -344,3 +344,18 @@ class Track(Base):  # lagu pengguna: file di Cloudinary (tipe video), diputar di
     dur = Column(Integer, default=0)
     size = Column(Integer, default=0)
     created_at = Column(DateTime)
+
+
+class LibTrack(Base):  # perpustakaan lagu bebas hak cipta: ditambah pemilik, bisa diputar semua pengguna
+    __tablename__ = "lib_track"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    title = Column(String(120), default="")
+    artist = Column(String(120), default="")
+    license = Column(String(40), default="")
+    source = Column(String(300), default="")
+    public_id = Column(String(120))
+    url = Column(String(400))
+    dur = Column(Integer, default=0)
+    size = Column(Integer, default=0)
+    added_by = Column(String(12))
+    created_at = Column(DateTime)

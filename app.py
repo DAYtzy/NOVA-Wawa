@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 import mailer, push
 from tzmap import TZ_CC
 from security import apply_headers, pw_problem, enc, dec, crypto_status, safe_data_url
-from database import Track, Session, User, Contact, Message, Profile, ProfileExt, Sticker, AppSetting, UserFlag, Media, Block, RateHit, PwChange, EmailOk, PrivPref, Report, PushSub, MsgMeta, Reaction, Typing, RoomExt, ChatPref, Disappear, Role, AuditLog, Geo, Story, Room, RoomMember, Call, MsgEdit, ChatPin, UserMeta, init_db
+from database import LibTrack, Track, Session, User, Contact, Message, Profile, ProfileExt, Sticker, AppSetting, UserFlag, Media, Block, RateHit, PwChange, EmailOk, PrivPref, Report, PushSub, MsgMeta, Reaction, Typing, RoomExt, ChatPref, Disappear, Role, AuditLog, Geo, Story, Room, RoomMember, Call, MsgEdit, ChatPin, UserMeta, init_db
 from database import url as DB_URL
 
 START_TS = time.time()
@@ -2565,6 +2565,93 @@ def music_delete(db, u):
     tid = (request.get_json(silent=True) or {}).get("id")
     t = db.get(Track, tid) if isinstance(tid, int) else None
     if not t or t.owner != u.player_id:
+        return jsonify(error="Lagu tidak ditemukan."), 404
+    pid_ = t.public_id
+    db.delete(t)
+    db.commit()
+    cld_destroy_pid(pid_, "video")
+    return jsonify(ok=True)
+
+
+# ---------- perpustakaan lagu bebas hak cipta (ditambah pemilik, bisa diputar semua pengguna) ----------
+LIB_MAX = 200
+LIB_LICENSES = ["CC0 1.0", "CC BY 4.0", "CC BY-SA 4.0", "CC BY-NC 4.0", "CC BY-NC-SA 4.0", "Public Domain"]
+
+
+@app.get("/api/library")
+@authed
+def library_get(db, u):
+    rows = db.query(LibTrack).order_by(LibTrack.id.desc()).all()
+    return jsonify(owner=is_owner(u), max=LIB_MAX, licenses=LIB_LICENSES,
+                   tracks=[{"id": t.id, "title": t.title, "artist": t.artist, "license": t.license,
+                            "source": t.source, "url": t.url, "dur": t.dur or 0} for t in rows])
+
+
+@app.post("/api/library/sign")
+@authed
+def library_sign(db, u):
+    if not is_owner(u):
+        return jsonify(error="Hanya pemilik yang bisa menambah lagu ke perpustakaan."), 403
+    cfg = cld_conf()
+    if not cfg:
+        return jsonify(error="Unggah lagu belum diatur di server."), 503
+    if db.query(LibTrack).count() >= LIB_MAX:
+        return jsonify(error="Perpustakaan sudah penuh (maks %d)." % LIB_MAX), 400
+    public_id = "nova/lib/%s" % secrets.token_hex(12)
+    params = {"public_id": public_id, "timestamp": str(int(time.time()))}
+    return jsonify(public_id=public_id, upload_url="https://api.cloudinary.com/v1_1/%s/video/upload" % cfg[0],
+                   fields={**params, "api_key": cfg[1], "signature": cld_sign(params, cfg[2])})
+
+
+@app.post("/api/library")
+@authed
+def library_add(db, u):
+    if not is_owner(u):
+        return jsonify(error="Hanya pemilik yang bisa menambah lagu ke perpustakaan."), 403
+    d = request.get_json(silent=True) or {}
+    pid_ = str(d.get("public_id") or "")
+    if not re.fullmatch(r"nova/lib/[0-9a-f]{24}", pid_):
+        return jsonify(error="Berkas lagu tidak valid."), 400
+    title = " ".join(str(d.get("title") or "").split())[:120] or "Lagu"
+    artist = " ".join(str(d.get("artist") or "").split())[:120]
+    lic = str(d.get("license") or "").strip()
+    src = str(d.get("source") or "").strip()[:300]
+    problem = None
+    if lic not in LIB_LICENSES:
+        problem = "Lisensi harus salah satu dari daftar CC atau Public Domain."
+    elif not artist:
+        problem = "Nama artis wajib diisi untuk atribusi."
+    elif not src.startswith("https://"):
+        problem = "Link sumber harus https:// untuk atribusi."
+    elif db.query(LibTrack).count() >= LIB_MAX:
+        problem = "Perpustakaan sudah penuh (maks %d)." % LIB_MAX
+    if problem:
+        cld_destroy_pid(pid_, "video")
+        return jsonify(error=problem), 400
+    info, err = cld_check_asset(pid_, "video")
+    if err:
+        return jsonify(error=err), 400
+    fmt = str(info.get("format") or "").lower()
+    size = int(info.get("bytes") or 0)
+    url = str(info.get("secure_url") or "")
+    if fmt not in MUSIC_EXT or size > MUSIC_MB * 1024 * 1024 or not url.startswith("https://res.cloudinary.com/"):
+        cld_destroy_pid(pid_, "video")
+        return jsonify(error="Lagu harus MP3/M4A/AAC/OGG/WAV, maks %d MB." % MUSIC_MB), 400
+    t = LibTrack(title=title, artist=artist, license=lic, source=src, public_id=pid_, url=url,
+                 dur=int(float(info.get("duration") or 0)), size=size, added_by=u.player_id, created_at=datetime.utcnow())
+    db.add(t)
+    db.commit()
+    return jsonify(ok=True, id=t.id)
+
+
+@app.post("/api/library/delete")
+@authed
+def library_delete(db, u):
+    if not is_owner(u):
+        return jsonify(error="Hanya pemilik yang bisa menghapus lagu dari perpustakaan."), 403
+    tid = (request.get_json(silent=True) or {}).get("id")
+    t = db.get(LibTrack, tid) if isinstance(tid, int) else None
+    if not t:
         return jsonify(error="Lagu tidak ditemukan."), 404
     pid_ = t.public_id
     db.delete(t)
