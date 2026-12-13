@@ -359,3 +359,15 @@ class LibTrack(Base):  # perpustakaan lagu bebas hak cipta: ditambah pemilik, bi
     size = Column(Integer, default=0)
     added_by = Column(String(12))
     created_at = Column(DateTime)
+
+
+class OtpCode(Base):  # kode 6 digit yang dikirim ke email untuk masuk atau daftar (anti-bot)
+    __tablename__ = "otp_codes"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    email = Column(String(120), index=True)
+    purpose = Column(String(12))         # "login" atau "daftar"
+    code_hash = Column(String(64))       # HMAC dari kode, bukan kodenya
+    payload = Column(Text, default="")   # data sementara (untuk daftar: nama, tahun, hash password)
+    attempts = Column(Integer, default=0)
+    expires_at = Column(DateTime)
+    created_at = Column(DateTime)

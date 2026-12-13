@@ -68,6 +68,7 @@ function initLogin() {
       try {
         const body = Object.fromEntries(new FormData(form));
         const data = await api(path, { method: "POST", body: JSON.stringify(body) });
+        if (data.otp) { btn.disabled = false; showOtp(path === "/login" ? "login" : "daftar", data.email); return; }
         localStorage.setItem("nova_token", data.token);
         localStorage.setItem("nova_weakpw", path === "/login" && data.weak ? "1" : "0");
         location.href = "dashboard.html";
@@ -81,6 +82,59 @@ function initLogin() {
         btn.disabled = false;
       }
     });
+  // ---------- kode 6 digit ke email (masuk & daftar) ----------
+  const otpForm = $("#otp-form");
+  let otpCtx = null, otpTimer = null;
+  const otpWait = (sec) => {
+    clearInterval(otpTimer);
+    const btn = $("#otp-resend"), w = $("#otp-wait");
+    let n = sec; btn.disabled = true; w.textContent = String(n);
+    otpTimer = setInterval(() => {
+      n -= 1; w.textContent = String(n);
+      if (n <= 0) { clearInterval(otpTimer); btn.disabled = false; w.textContent = ""; }
+    }, 1000);
+  };
+  const showOtp = (purpose, email) => {
+    otpCtx = { purpose, email };
+    $("#login-form").hidden = true; $("#register-form").hidden = true;
+    document.querySelectorAll(".tab").forEach((t) => { t.hidden = true; });
+    otpForm.hidden = false;
+    $("#otp-mail").textContent = email;
+    $("#otp-code").value = "";
+    msg.textContent = "";
+    otpWait(60);
+    $("#otp-code").focus();
+  };
+  otpForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = otpForm.querySelector("button[type=submit]");
+    btn.disabled = true; msg.textContent = "";
+    try {
+      const path = otpCtx.purpose === "login" ? "/login/verify" : "/register/verify";
+      const data = await api(path, { method: "POST", body: JSON.stringify({ email: otpCtx.email, code: $("#otp-code").value.trim() }) });
+      localStorage.setItem("nova_token", data.token);
+      localStorage.setItem("nova_weakpw", data.weak ? "1" : "0");
+      location.href = "dashboard.html";
+    } catch (err) {
+      msg.textContent = err.message;
+      btn.disabled = false;
+    }
+  });
+  $("#otp-resend").addEventListener("click", async () => {
+    try {
+      await api("/otp/resend", { method: "POST", body: JSON.stringify({ email: otpCtx.email, purpose: otpCtx.purpose }) });
+      msg.textContent = "Kode baru sudah dikirim ke email kamu.";
+      otpWait(60);
+    } catch (err) { msg.textContent = err.message; }
+  });
+  $("#otp-back").addEventListener("click", () => {
+    clearInterval(otpTimer);
+    otpForm.hidden = true;
+    $("#login-form").hidden = otpCtx.purpose !== "login";
+    $("#register-form").hidden = otpCtx.purpose !== "daftar";
+    document.querySelectorAll(".tab").forEach((t) => { t.hidden = false; });
+    msg.textContent = "";
+  });
   submit($("#login-form"), "/login");
   submit($("#register-form"), "/register");
 }

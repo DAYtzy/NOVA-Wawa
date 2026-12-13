@@ -34,6 +34,13 @@
       <label class="chk"><input type="checkbox" name="agree" required><span>Saya setuju dengan <a href="terms.html" target="_blank" rel="noopener">Syarat Penggunaan</a> dan <a href="privacy.html" target="_blank" rel="noopener">Kebijakan Privasi</a>.</span></label>
       <button class="btn" type="submit">Buat akun</button>
     </form>
+    <form id="otp-form" hidden>
+      <p class="msg" style="font-size:.9rem">Kode 6 digit sudah dikirim ke <b id="otp-mail"></b>. Cek juga folder spam. Kode berlaku 10 menit.</p>
+      <label>Kode verifikasi<input id="otp-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+      <button class="btn" type="submit">Verifikasi</button>
+      <button class="btn ghost" type="button" id="otp-resend">Kirim ulang kode (<span id="otp-wait">60</span> dtk)</button>
+      <button class="btn ghost" type="button" id="otp-back">Kembali</button>
+    </form>
   </section>
   <a href="index.html" class="link">Kembali</a>
   <p class="legal-links"><a href="terms.html">Syarat</a> · <a href="privacy.html">Privasi</a></p>

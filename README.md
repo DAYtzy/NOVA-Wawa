@@ -27,9 +27,9 @@ Frontend memakai HTML, CSS, dan JavaScript biasa. Backend memakai Flask dengan d
 ## Fitur
 
 ### Akun dan keamanan
-- Daftar dengan nama, email, password, tahun lahir, dan persetujuan Syarat & Privasi. Layanan ditujukan untuk usia 13 tahun ke atas (dihitung dari tahun lahir).
+- Daftar dengan nama, email, password, tahun lahir, dan persetujuan Syarat & Privasi. Layanan ditujukan untuk usia 13 tahun ke atas (dihitung dari tahun lahir). Akun dibuat setelah kode 6 digit dari email dimasukkan (anti-bot).
 - Setiap akun punya **ID numerik unik** yang dipakai untuk saling menambah teman.
-- Masuk dengan email dan password. Sesi berlaku 7 hari.
+- Masuk dengan email dan password, lalu memasukkan kode 6 digit yang dikirim ke email (anti-bot). Kode berlaku 10 menit dan hanya bisa dipakai sekali. Sesi berlaku 7 hari.
 - Lupa password lewat email (perlu email terkirim), ganti password dari Profil.
 - Verifikasi email (opsional, lewat link email; bisa kirim ulang).
 - Hapus akun sendiri.
@@ -149,13 +149,13 @@ Browser (HP / laptop)
 
 ### Email
 - Kalau `RESEND_API_KEY` diisi, email dikirim lewat Resend. Kalau tidak, bisa lewat SMTP (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, dan `MAIL_FROM`).
-- Dipakai untuk verifikasi email dan lupa password. Tanpa email, dua fitur itu tidak berfungsi.
+- Dipakai untuk kode masuk dan daftar (anti-bot), verifikasi email, dan lupa password. Kalau email belum diatur, kode masuk dan daftar dilewati dan login langsung memberi sesi. Mode ini hanya untuk percobaan lokal, jangan dipakai di produksi.
 
 ### Notifikasi push
 - Browser mendaftarkan langganan ke `/api/push/subscribe`. Server mengirim notifikasi dengan Web Push (RFC 8030, 8291, dan 8292) memakai kunci VAPID yang dibuat otomatis.
 
 ### Keamanan dan enkripsi
-- Password disimpan dalam bentuk hash bcrypt.
+- Password disimpan dalam bentuk hash bcrypt. Kode email disimpan dalam bentuk HMAC, berlaku 10 menit, dan hangus setelah 5 kali salah.
 - Isi pesan teks dienkripsi di database dengan kunci dari `DATA_KEY` (Fernet). Kalau `DATA_KEY` kosong, pesan disimpan tanpa enkripsi.
 - Ini **bukan** enkripsi ujung-ke-ujung. Server bisa membaca isi pesan. Panel owner menampilkan status enkripsi.
 - Header keamanan (Content-Security-Policy) dipasang untuk semua respons. Script inline dilarang.
@@ -165,7 +165,7 @@ Browser (HP / laptop)
 
 ## Cara pakai untuk pengguna
 
-1. **Daftar** di halaman masuk. Isi nama, email, password, tahun lahir, lalu centang persetujuan.
+1. **Daftar** di halaman masuk. Isi nama, email, password, tahun lahir, lalu centang persetujuan. Masukkan kode 6 digit yang dikirim ke email untuk menyelesaikan pendaftaran.
 2. **Catat ID kamu** dari halaman Profil. ID ini dipakai teman untuk menambahkanmu.
 3. **Tambah teman**: tekan tombol tambah di tab Chat, masukkan ID teman, lalu mulai chat.
 4. **Chat, telepon, dan video call** langsung dari tab Chat. Panggilan hanya bisa masuk dari teman yang sudah menyimpan ID-mu.
@@ -310,6 +310,7 @@ Cara mengisi variabel lewat terminal (hanya untuk sesi itu):
 - **`No module named flask` atau `ModuleNotFoundError`**: virtual environment belum aktif. Aktifkan `.venv` dulu, lalu jalankan `pip install -r requirements.txt` lagi.
 - **`Address already in use` atau port 5000 terpakai**: ada aplikasi lain di port 5000. Di macOS, matikan **AirPlay Receiver** di Pengaturan Sistem karena memakai port 5000. Di Windows, cari yang memakai port: `netstat -ano | findstr :5000`. Di Linux: `sudo lsof -i :5000`.
 - **Email tidak terkirim**: `RESEND_API_KEY` atau SMTP belum diisi. Lihat panel owner, bagian status keamanan.
+- **Kode tidak masuk ke email**: cek folder spam, lalu tunggu 60 detik dan minta kode baru. Di Resend, alamat `onboarding@resend.dev` hanya bisa mengirim ke email akun Resend kamu. Untuk mengirim ke Gmail orang lain, verifikasi domain di Resend lalu isi `MAIL_FROM` dengan alamat dari domain itu.
 - **Upload foto/video/lagu gagal**: Cloudinary belum diisi.
 - **Pesan tampil "[pesan terenkripsi: kunci belum diisi]"**: `DATA_KEY` berubah atau hilang setelah pesan dienkripsi. Pakai `DATA_KEY` yang sama seperti sebelumnya.
 - **Mode `debug=True` di lokal**: hanya untuk pengembangan. Jangan dipakai di produksi.
@@ -428,6 +429,7 @@ Semua endpoint di bawah `/api/`. Endpoint yang butuh login memakai header `Autho
 - **Perpustakaan lagu bebas** hanya boleh diisi lagu yang benar-benar berlisensi CC atau Public Domain. Pemilik bertanggung jawab memeriksa lisensinya. Atribusi (artis dan sumber) wajib dicantumkan.
 - **Batas penyimpanan Cloudinary** bisa habis kalau pengguna banyak mengunggah. Pantau pemakaian di dashboard Cloudinary.
 - **SQLite lokal** cocok untuk percobaan. Untuk pengguna sungguhan, pakai PostgreSQL.
+- **Kode email bukan CAPTCHA.** Bot yang memakai email sekali pakai atau banyak akun email tetap bisa lolos. Kalau serangan masih terjadi, tambahkan CAPTCHA (misalnya Cloudflare Turnstile).
 
 ---
 

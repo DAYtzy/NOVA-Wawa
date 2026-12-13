@@ -1,4 +1,4 @@
-import os, re, json, time, base64, hashlib, secrets, string, threading, traceback
+import os, re, json, time, base64, hashlib, secrets, string, threading, traceback, hmac
 from datetime import datetime, timedelta
 from functools import wraps
 import bcrypt
@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 import mailer, push
 from tzmap import TZ_CC
 from security import apply_headers, pw_problem, enc, dec, crypto_status, safe_data_url
-from database import LibTrack, Track, Session, User, Contact, Message, Profile, ProfileExt, Sticker, AppSetting, UserFlag, Media, Block, RateHit, PwChange, EmailOk, PrivPref, Report, PushSub, MsgMeta, Reaction, Typing, RoomExt, ChatPref, Disappear, Role, AuditLog, Geo, Story, Room, RoomMember, Call, MsgEdit, ChatPin, UserMeta, init_db
+from database import OtpCode, LibTrack, Track, Session, User, Contact, Message, Profile, ProfileExt, Sticker, AppSetting, UserFlag, Media, Block, RateHit, PwChange, EmailOk, PrivPref, Report, PushSub, MsgMeta, Reaction, Typing, RoomExt, ChatPref, Disappear, Role, AuditLog, Geo, Story, Room, RoomMember, Call, MsgEdit, ChatPin, UserMeta, init_db
 from database import url as DB_URL
 
 START_TS = time.time()
@@ -380,6 +380,136 @@ def log_call(db, me_id, to, body):
             c.status = "answered" if t == "answer" else "rejected"
 
 
+# ---------- kode 6 digit ke email (masuk & daftar) untuk mencegah bot ----------
+OTP_TTL = 600        # kode berlaku 10 menit
+OTP_COOLDOWN = 60    # jeda minimal sebelum minta kode lagi
+OTP_TRIES = 5        # salah berapa kali sebelum kode hangus
+
+
+def otp_hash(email, purpose, code):
+    return hmac.new((SECRET or "dev-secret-change-me").encode(), ("%s|%s|%s" % (email, purpose, code)).encode(), hashlib.sha256).hexdigest()
+
+
+def otp_issue(db, email, purpose, payload=""):
+    """Buat kode baru, simpan hash-nya, lalu kirim ke email. True kalau email terkirim."""
+    code = "%06d" % secrets.randbelow(1000000)
+    now = datetime.utcnow()
+    db.query(OtpCode).filter_by(email=email, purpose=purpose).delete(synchronize_session=False)
+    db.add(OtpCode(email=email, purpose=purpose, code_hash=otp_hash(email, purpose, code), payload=payload or "",
+                   attempts=0, expires_at=now + timedelta(seconds=OTP_TTL), created_at=now))
+    db.commit()
+    aksi = "masuk" if purpose == "login" else "mendaftar"
+    return mailer.send_mail(email, "Kode %s NOVA WAWA" % ("masuk" if purpose == "login" else "daftar"),
+                            "Kode kamu: %s\n\nKode berlaku 10 menit dan hanya bisa dipakai sekali. Jangan bagikan kode ini ke siapa pun.\n"
+                            "Kalau kamu tidak sedang %s di NOVA WAWA, abaikan email ini." % (code, aksi))
+
+
+def otp_check(db, email, purpose, code):
+    """Cek kode. Mengembalikan (payload, None) kalau benar, atau (None, pesan_error) kalau tidak."""
+    row = db.query(OtpCode).filter_by(email=email, purpose=purpose).order_by(OtpCode.id.desc()).first()
+    if not row or row.expires_at < datetime.utcnow():
+        return None, "Kode tidak ditemukan atau sudah kedaluwarsa. Minta kode baru."
+    if row.attempts >= OTP_TRIES:
+        return None, "Terlalu banyak salah. Minta kode baru."
+    row.attempts += 1
+    if not hmac.compare_digest(row.code_hash, otp_hash(email, purpose, code)):
+        db.commit()
+        return None, "Kode salah."
+    payload = row.payload or ""
+    db.delete(row)
+    db.commit()
+    return payload, None
+
+
+@app.post("/api/login/verify")
+def login_verify():
+    d = request.get_json(silent=True) or {}
+    email = (d.get("email") or "").strip().lower()[:120]
+    code = re.sub(r"\D", "", str(d.get("code") or ""))[:6]
+    ip = client_ip()
+    with Session() as db:
+        if too_many(db, "OTPV:ip:" + ip, 60, 900) or too_many(db, "OTPV:em:" + email, 20, 900):
+            return jsonify(error="Terlalu banyak percobaan kode. Tunggu sebentar."), 429
+        note_hit(db, "OTPV:ip:" + ip)
+        note_hit(db, "OTPV:em:" + email)
+        payload, err = otp_check(db, email, "login", code)
+        if err:
+            return jsonify(error=err), 400
+        u = db.query(User).filter_by(email=email).first()
+        if not u or u.player_id == OFFICIAL:
+            return jsonify(error="Kode salah."), 400
+        if u.player_id in flags(db)["banned"]:
+            return jsonify(error="Akunmu diblokir oleh admin.", banned=True), 403
+        try:
+            record_geo(db, u, d.get("tz"))
+        except Exception as e:
+            print("geo gagal:", e)
+        weak = bool((json.loads(payload or "{}") or {}).get("weak"))
+        return jsonify(token=make_token(u), user=u.public(), weak=weak)
+
+
+@app.post("/api/register/verify")
+def register_verify():
+    d = request.get_json(silent=True) or {}
+    email = (d.get("email") or "").strip().lower()[:120]
+    code = re.sub(r"\D", "", str(d.get("code") or ""))[:6]
+    ip = client_ip()
+    with Session() as db:
+        if too_many(db, "OTPV:ip:" + ip, 60, 900) or too_many(db, "OTPV:em:" + email, 20, 900):
+            return jsonify(error="Terlalu banyak percobaan kode. Tunggu sebentar."), 429
+        note_hit(db, "OTPV:ip:" + ip)
+        note_hit(db, "OTPV:em:" + email)
+        payload, err = otp_check(db, email, "daftar", code)
+        if err:
+            return jsonify(error=err), 400
+        info = json.loads(payload or "{}")
+        if not info.get("hashed") or db.query(User.id).filter_by(email=email).first():
+            return jsonify(error="Email sudah terdaftar. Silakan masuk."), 409
+        u = None
+        for _ in range(5):
+            u = User(player_id=new_pid(db), full_name=info["name"], birth_year=int(info["year"]), email=email, password_hash=info["hashed"])
+            db.add(u)
+            try:
+                db.commit()
+                break
+            except IntegrityError:
+                db.rollback()
+                u = None
+        if u is None:
+            return jsonify(error="Gagal membuat akun, coba lagi."), 500
+        if not db.get(EmailOk, u.player_id):
+            db.add(EmailOk(player_id=u.player_id, at=datetime.utcnow()))  # email sudah terbukti lewat kode
+            db.commit()
+        try:
+            record_geo(db, u, info.get("tz"))
+        except Exception as e:
+            print("geo gagal:", e)
+        return jsonify(token=make_token(u), user=u.public(), verify_sent=False), 201
+
+
+@app.post("/api/otp/resend")
+def otp_resend():
+    d = request.get_json(silent=True) or {}
+    email = (d.get("email") or "").strip().lower()[:120]
+    purpose = "login" if d.get("purpose") == "login" else "daftar"
+    ip = client_ip()
+    with Session() as db:
+        if too_many(db, "OTP:ip:" + ip, 30, 3600) or too_many(db, "OTP:em:" + email, 6, 3600):
+            return jsonify(error="Terlalu banyak permintaan kode. Coba lagi nanti."), 429
+        row = db.query(OtpCode).filter_by(email=email, purpose=purpose).order_by(OtpCode.id.desc()).first()
+        now = datetime.utcnow()
+        if not row or row.expires_at < now:
+            return jsonify(error="Minta kode baru dari halaman masuk."), 400
+        if (now - row.created_at).total_seconds() < OTP_COOLDOWN:
+            return jsonify(error="Tunggu sebentar sebelum minta kode lagi."), 429
+        payload = row.payload or ""
+        note_hit(db, "OTP:em:" + email)
+        note_hit(db, "OTP:ip:" + ip)
+        if not otp_issue(db, email, purpose, payload):
+            return jsonify(error="Kode belum bisa dikirim ke email. Coba lagi nanti."), 503
+        return jsonify(ok=True, msg="Kode baru sudah dikirim ke email kamu.")
+
+
 @app.post("/api/register")
 def register():
     d = request.get_json(silent=True) or {}
@@ -405,6 +535,15 @@ def register():
         note_hit(db, "R:" + ip)
         if db.query(User.id).filter_by(email=email).first():
             return jsonify(error="Email sudah terdaftar."), 409
+        if mailer.mail_ready():  # akun dibuat hanya setelah kode dari email dimasukkan (anti-bot)
+            if too_many(db, "OTP:em:" + email, 6, 3600) or too_many(db, "OTP:ip:" + ip, 30, 3600):
+                return jsonify(error="Terlalu banyak permintaan kode. Coba lagi nanti."), 429
+            note_hit(db, "OTP:em:" + email)
+            note_hit(db, "OTP:ip:" + ip)
+            payload = json.dumps({"name": name, "year": year, "hashed": hashed, "tz": d.get("tz") or ""})
+            if not otp_issue(db, email, "daftar", payload):
+                return jsonify(error="Kode belum bisa dikirim ke email. Coba lagi nanti."), 503
+            return jsonify(otp=True, email=email), 200
         for _ in range(5):
             u = User(player_id=new_pid(db), full_name=name, birth_year=year, email=email, password_hash=hashed)
             db.add(u)
@@ -441,6 +580,14 @@ def login():
             return jsonify(error="Email atau password salah."), 401
         if u.player_id in flags(db)["banned"]:
             return jsonify(error="Akunmu diblokir oleh admin.", banned=True), 403
+        if mailer.mail_ready():  # sesi dibuka hanya setelah kode dari email dimasukkan (anti-bot)
+            if too_many(db, "OTP:em:" + email, 6, 3600) or too_many(db, "OTP:ip:" + ip, 30, 3600):
+                return jsonify(error="Terlalu banyak permintaan kode. Coba lagi nanti."), 429
+            note_hit(db, "OTP:em:" + email)
+            note_hit(db, "OTP:ip:" + ip)
+            if not otp_issue(db, email, "login", json.dumps({"weak": len(pw) < 8})):
+                return jsonify(error="Kode belum bisa dikirim ke email. Coba lagi nanti."), 503
+            return jsonify(otp=True, email=email), 200
         try:
             record_geo(db, u, d.get("tz"))
         except Exception as e:
