@@ -156,6 +156,12 @@ async function initDashboard() {
   if (!getToken()) return logout();
   let me;
   try { me = (await api("/me")).user; } catch { return logout(); }
+  { // tampilan sesuai usia: anak (di bawah 13), dewasa, lansia (60 tahun ke atas)
+    const umur = me.birth_year ? new Date().getFullYear() - me.birth_year : null;
+    const grup = umur === null ? "" : umur < 13 ? "anak" : umur >= 60 ? "lansia" : "dewasa";
+    if (grup) { document.documentElement.dataset.age = grup; localStorage.setItem("nova_age", grup); }
+    else { delete document.documentElement.dataset.age; localStorage.removeItem("nova_age"); }
+  }
   const st = { contacts: [], rooms: [], stories: [], calls: [], cur: null, unread: {}, last: {}, lastT: {}, seen: {}, filter: "all", tab: "home" };
   const mk = (tag, txt, cls) => { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
   const hue = (n) => [...n].reduce((a, c) => a + c.charCodeAt(0), 0) * 37 % 360;

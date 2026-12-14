@@ -4,6 +4,7 @@
   var root = document.documentElement;
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function clamp(v, lo, hi, d) { v = +v; return isNaN(v) ? d : Math.min(hi, Math.max(lo, v)); }
+  try { var ag = get("nova_age"); if (ag) root.setAttribute("data-age", ag); } catch (e) {}
   window.novaSetAnim = function (a) {
     a = a || {};
     var name = ["fade", "pop", "slide", "float"].indexOf(a.anim) >= 0 ? a.anim : "none";
