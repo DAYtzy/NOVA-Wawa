@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 import mailer, push
 from tzmap import TZ_CC
 from security import apply_headers, pw_problem, enc, dec, crypto_status, safe_data_url
-from database import OtpCode, LibTrack, Track, Session, User, Contact, Message, Profile, ProfileExt, Sticker, AppSetting, UserFlag, Media, Block, RateHit, PwChange, EmailOk, PrivPref, Report, PushSub, MsgMeta, Reaction, Typing, RoomExt, ChatPref, Disappear, Role, AuditLog, Geo, Story, Room, RoomMember, Call, MsgEdit, ChatPin, UserMeta, init_db
+from database import ChildGuard, OtpCode, LibTrack, Track, Session, User, Contact, Message, Profile, ProfileExt, Sticker, AppSetting, UserFlag, Media, Block, RateHit, PwChange, EmailOk, PrivPref, Report, PushSub, MsgMeta, Reaction, Typing, RoomExt, ChatPref, Disappear, Role, AuditLog, Geo, Story, Room, RoomMember, Call, MsgEdit, ChatPin, UserMeta, init_db
 from database import url as DB_URL
 
 START_TS = time.time()
@@ -419,6 +419,75 @@ def otp_check(db, email, purpose, code):
     return payload, None
 
 
+# ---------- mode anak: akun di bawah 13 tahun harus disetujui orang tua ----------
+CHILD_AGE = 13
+child_ser = URLSafeTimedSerializer(SECRET if SECRET_OK else "dev-secret-change-me", salt="child-approve")
+
+
+def child_year(year):
+    """True kalau tahun lahir ini berarti usia di bawah 13 tahun (perkiraan dari tahun lahir saja)."""
+    return time.gmtime().tm_year - int(year) < CHILD_AGE
+
+
+def is_child(u):
+    return u.player_id != OFFICIAL and child_year(u.birth_year)
+
+
+def child_ids(db, pids):
+    """ID akun anak (di bawah 13 tahun) dari daftar pids. Akun resmi tidak dihitung."""
+    pids = [p for p in pids if p != OFFICIAL]
+    if not pids:
+        return set()
+    return {x.player_id for x in db.query(User).filter(User.player_id.in_(pids)) if child_year(x.birth_year)}
+
+
+def age_mismatch(db, a, b):
+    """True kalau salah satu akun anak dan yang lain bukan."""
+    if OFFICIAL in (a, b):
+        return False
+    ua = db.query(User).filter_by(player_id=a).first()
+    ub = db.query(User).filter_by(player_id=b).first()
+    return bool(ua and ub and child_year(ua.birth_year) != child_year(ub.birth_year))
+
+
+def chat_blocked(db, a, b):
+    """Anak tidak bisa chat atau menelepon orang dewasa. Dua anak hanya boleh kalau sudah saling menyimpan ID."""
+    if age_mismatch(db, a, b):
+        return True
+    if OFFICIAL in (a, b):
+        return False
+    if child_ids(db, [a, b]) == {a, b}:
+        ab = db.query(Contact.id).filter_by(owner=a, contact_pid=b).first()
+        ba = db.query(Contact.id).filter_by(owner=b, contact_pid=a).first()
+        return not (ab and ba)
+    return False
+
+
+def child_guard_ok(db, u):
+    """Akun anak hanya bisa dipakai setelah orang tua menyetujui lewat email."""
+    if not is_child(u):
+        return True
+    g = db.get(ChildGuard, u.player_id)
+    return bool(g and g.approved)
+
+
+@app.get("/api/child/approve")
+def child_approve():
+    """Link yang dikirim ke email orang tua. Mengaktifkan akun anak."""
+    plain = {"Content-Type": "text/plain; charset=utf-8"}
+    try:
+        pid = child_ser.loads(request.args.get("t", ""), max_age=7 * 86400)
+    except Exception:
+        return "Link persetujuan tidak valid atau sudah kedaluwarsa.", 400, plain
+    with Session() as db:
+        g = db.get(ChildGuard, pid)
+        if not g:
+            return "Akun tidak ditemukan.", 404, plain
+        g.approved = True
+        db.commit()
+    return "Akun anak sudah disetujui. Sekarang anak bisa masuk ke NOVA WAWA.", 200, plain
+
+
 @app.post("/api/login/verify")
 def login_verify():
     d = request.get_json(silent=True) or {}
@@ -442,6 +511,8 @@ def login_verify():
             record_geo(db, u, d.get("tz"))
         except Exception as e:
             print("geo gagal:", e)
+        if not child_guard_ok(db, u):
+            return jsonify(error="Akun anak ini menunggu persetujuan orang tua.", pending=True), 403
         weak = bool((json.loads(payload or "{}") or {}).get("weak"))
         return jsonify(token=make_token(u), user=u.public(), weak=weak)
 
@@ -478,6 +549,16 @@ def register_verify():
         if not db.get(EmailOk, u.player_id):
             db.add(EmailOk(player_id=u.player_id, at=datetime.utcnow()))  # email sudah terbukti lewat kode
             db.commit()
+        if child_year(info["year"]):  # akun anak: aktif setelah orang tua menyetujui lewat email
+            db.add(ChildGuard(player_id=u.player_id, parent_email=info.get("pe") or "", approved=False))
+            db.commit()
+            link = public_url() + "/api/child/approve?t=" + child_ser.dumps(u.player_id)
+            mailer.send_mail(info.get("pe") or "", "Setujui akun anak NOVA WAWA",
+                             "Halo,\n\nAkun NOVA WAWA atas nama %s (ID %s) dibuat dengan email ini sebagai email orang tua.\n\n"
+                             "Kalau kamu setuju, buka link ini untuk mengaktifkan akun:\n%s\n\n"
+                             "Link berlaku 7 hari. Kalau kamu tidak merasa mendaftarkan anak, abaikan email ini."
+                             % (info["name"], u.player_id, link))
+            return jsonify(pending=True, msg="Akun sudah dibuat. Email persetujuan sudah dikirim ke orang tua. Akun bisa dipakai setelah disetujui."), 202
         try:
             record_geo(db, u, info.get("tz"))
         except Exception as e:
@@ -518,8 +599,12 @@ def register():
         year = 0
     if not name or "@" not in email or len(email) > 120 or len(name) > 60 or not 1900 <= year <= time.gmtime().tm_year:
         return jsonify(error="Data tidak valid."), 400
-    if time.gmtime().tm_year - year < 13:  # hanya tahun lahir yang diminta, jadi ini perkiraan usia
-        return jsonify(error="Layanan ini untuk pengguna berusia 13 tahun ke atas."), 400
+    pe = (d.get("parent_email") or "").strip().lower()[:120]
+    anak = child_year(year)  # di bawah 13 tahun: wajib email orang tua, dan akun aktif setelah disetujui lewat email itu
+    if anak and not mailer.mail_ready():
+        return jsonify(error="Pendaftaran akun anak belum bisa dilakukan sekarang."), 503
+    if anak and (not pe or "@" not in pe or pe == email):
+        return jsonify(error="Akun di bawah 13 tahun perlu email orang tua yang berbeda dari emailmu."), 400
     if not d.get("agree"):
         return jsonify(error="Setujui Syarat dan Kebijakan Privasi dulu."), 400
     bad = pw_problem(pw, name, email)
@@ -538,7 +623,7 @@ def register():
                 return jsonify(error="Terlalu banyak permintaan kode. Coba lagi nanti."), 429
             note_hit(db, "OTP:em:" + email)
             note_hit(db, "OTP:ip:" + ip)
-            payload = json.dumps({"name": name, "year": year, "hashed": hashed, "tz": d.get("tz") or ""})
+            payload = json.dumps({"name": name, "year": year, "hashed": hashed, "tz": d.get("tz") or "", "pe": pe if anak else ""})
             if not otp_issue(db, email, "daftar", payload):
                 return jsonify(error="Kode belum bisa dikirim ke email. Coba lagi nanti."), 503
             return jsonify(otp=True, email=email), 200
@@ -578,6 +663,8 @@ def login():
             return jsonify(error="Email atau password salah."), 401
         if u.player_id in flags(db)["banned"]:
             return jsonify(error="Akunmu diblokir oleh admin.", banned=True), 403
+        if not child_guard_ok(db, u):
+            return jsonify(error="Akun anak ini menunggu persetujuan orang tua.", pending=True), 403
         if mailer.mail_ready():  # sesi dibuka hanya setelah kode dari email dimasukkan (anti-bot)
             if too_many(db, "OTP:em:" + email, 6, 3600) or too_many(db, "OTP:ip:" + ip, 30, 3600):
                 return jsonify(error="Terlalu banyak permintaan kode. Coba lagi nanti."), 429
@@ -647,6 +734,8 @@ def add_contact(db, u):
         return jsonify(error="ID tidak ditemukan."), 404
     if t.id == u.id:
         return jsonify(error="Itu ID kamu sendiri."), 400
+    if age_mismatch(db, u.player_id, pid):
+        return jsonify(error="ID ini tidak bisa disimpan karena aturan usia."), 403
     if not db.query(Contact.id).filter_by(owner=u.player_id, contact_pid=pid).first():
         db.add(Contact(owner=u.player_id, contact_pid=pid))
         db.commit()
@@ -708,6 +797,8 @@ def send(db, u):
             and (r.kind == "group" or r.owner == u.player_id)  # saluran: hanya pemilik yang boleh posting
     else:
         ok = db.query(User.id).filter_by(player_id=to).first()
+    if ok and not to.startswith("R-") and to != OFFICIAL and chat_blocked(db, u.player_id, to):
+        return jsonify(error="Akun ini tidak bisa dihubungi karena aturan usia."), 403
     if kind == "text" and ok and not to.startswith("R-") and not msg_allowed(db, u.player_id, to):
         return jsonify(error="Pengguna ini hanya menerima pesan dari orang yang ID-nya sudah dia simpan."), 403
     if not body or not ok:
@@ -2245,7 +2336,7 @@ def room_add(db, u, rid):
     have = {m.player_id for m in db.query(RoomMember).filter_by(room_id=rid)}
     found = {x.player_id for x in db.query(User).filter(User.player_id.in_(list(want)))} if want else set()
     nope = {b.owner for b in db.query(Block).filter(Block.target == u.player_id, Block.owner.in_(list(found)))} if found else set()
-    new = found - have - nope - {OFFICIAL}
+    new = found - have - nope - {OFFICIAL} - child_ids(db, found)
     if len(have) + len(new) > 256:
         return jsonify(error="Anggota maksimal 256 orang."), 400
     for p in new:
@@ -2364,6 +2455,8 @@ def stories_get(db, u):
     mine = [c.contact_pid for c in db.query(Contact).filter_by(owner=u.player_id)]
     pv, mu = prof(db, mine), {(c.owner, c.contact_pid) for c in db.query(Contact).filter(Contact.contact_pid == u.player_id, Contact.owner.in_(mine))} if mine else set()
     ids = [u.player_id] + [p for p in mine if vis_ok(pv[p]["story_vis"], p, u.player_id, mu)]
+    kid = child_ids(db, ids)  # status hanya terlihat dari akun seumuran
+    ids = [p for p in ids if p == u.player_id or (p in kid) == is_child(u)]
     cut = datetime.utcnow() - timedelta(hours=24)
     if rl(db, "story-purge", 1, 600):  # story yang sudah lewat 24 jam dihapus dari database (paling sering sekali per 10 menit)
         db.query(Story).filter(Story.created_at <= cut).delete(synchronize_session=False)
@@ -2376,6 +2469,8 @@ def stories_get(db, u):
 @app.post("/api/stories")
 @authed
 def stories_post(db, u):
+    if is_child(u):
+        return jsonify(error="Akun anak tidak bisa membuat status."), 403
     d = request.get_json(silent=True) or {}
     kind, body = (d.get("kind") if d.get("kind") in ("img", "vid") else "text"), d.get("body") or ""
     if not body or (kind == "text" and len(body) > 300) or \
@@ -2410,6 +2505,8 @@ def clean(t, n):
 @app.post("/api/rooms")
 @authed
 def rooms_post(db, u):
+    if is_child(u):
+        return jsonify(error="Akun anak tidak bisa membuat grup atau saluran."), 403
     d = request.get_json(silent=True) or {}
     kind, name = ("channel" if d.get("kind") == "channel" else "group"), clean(d.get("name"), 60)
     if not name:
@@ -2429,7 +2526,7 @@ def rooms_post(db, u):
         want = {str(x).strip().upper() for x in raw if isinstance(x, (str, int))}
         found = {x.player_id for x in db.query(User).filter(User.player_id.in_(list(want)))} if want else set()
         nope = {b.owner for b in db.query(Block).filter(Block.target == u.player_id, Block.owner.in_(list(found)))} if found else set()
-        ids |= (found - nope - {OFFICIAL})  # yang memblokirmu tidak ikut ditambahkan
+        ids |= (found - nope - {OFFICIAL} - child_ids(db, found))  # yang memblokirmu dan akun anak tidak ikut ditambahkan
     for p in ids:
         db.add(RoomMember(room_id=r.id, player_id=p))
     db.commit()
@@ -2439,6 +2536,8 @@ def rooms_post(db, u):
 @app.post("/api/rooms/<int:rid>/join")
 @authed
 def rooms_join(db, u, rid):
+    if is_child(u):
+        return jsonify(error="Akun anak tidak bisa bergabung ke saluran."), 403
     if not rl(db, "join:" + u.player_id, 40, 3600):
         return jsonify(error="Terlalu banyak. Coba lagi nanti."), 429
     r = db.get(Room, rid)

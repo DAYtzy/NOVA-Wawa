@@ -112,6 +112,7 @@ function initLogin() {
     try {
       const path = otpCtx.purpose === "login" ? "/login/verify" : "/register/verify";
       const data = await api(path, { method: "POST", body: JSON.stringify({ email: otpCtx.email, code: $("#otp-code").value.trim() }) });
+      if (data.pending) { btn.disabled = false; msg.textContent = data.msg; return; }
       localStorage.setItem("nova_token", data.token);
       localStorage.setItem("nova_weakpw", data.weak ? "1" : "0");
       location.href = "dashboard.html";
@@ -136,6 +137,16 @@ function initLogin() {
     msg.textContent = "";
   });
   submit($("#login-form"), "/login");
+  // ---------- mode anak: di bawah 13 tahun perlu email orang tua ----------
+  const birthIn = $('#register-form [name="birth_year"]'), parentWrap = $("#parent-wrap");
+  const cekAnak = () => {
+    const y = parseInt(birthIn.value, 10);
+    const anak = y > 0 && new Date().getFullYear() - y < 13;
+    parentWrap.style.display = anak ? "" : "none";
+    parentWrap.querySelector("input").required = anak;
+  };
+  birthIn.addEventListener("input", cekAnak);
+  cekAnak();
   submit($("#register-form"), "/register");
 }
 

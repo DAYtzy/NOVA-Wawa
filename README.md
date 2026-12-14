@@ -27,11 +27,12 @@ Frontend memakai HTML, CSS, dan JavaScript biasa. Backend memakai Flask dengan d
 ## Fitur
 
 ### Akun dan keamanan
-- Daftar dengan nama, email, password, tahun lahir, dan persetujuan Syarat & Privasi. Layanan ditujukan untuk usia 13 tahun ke atas (dihitung dari tahun lahir). Akun dibuat setelah kode 6 digit dari email dimasukkan (anti-bot).
+- Daftar dengan nama, email, password, tahun lahir, dan persetujuan Syarat & Privasi. Usia di bawah 13 tahun (dihitung dari tahun lahir) wajib mengisi email orang tua, dan akun aktif setelah orang tua menyetujui lewat link di email. Akun dibuat setelah kode 6 digit dari email dimasukkan (anti-bot).
 - Setiap akun punya **ID numerik unik** yang dipakai untuk saling menambah teman.
 - Masuk dengan email dan password, lalu memasukkan kode 6 digit yang dikirim ke email (anti-bot). Kode berlaku 10 menit dan hanya bisa dipakai sekali. Sesi berlaku 7 hari.
 - Lupa password lewat email (perlu email terkirim), ganti password dari Profil.
 - Verifikasi email (opsional, lewat link email; bisa kirim ulang).
+- Mode anak (di bawah 13 tahun): anak tidak bisa chat, menelepon, membuat grup atau status, atau bergabung ke saluran. Anak hanya bisa chat dengan anak lain yang saling menyimpan ID. Pengguna 13 tahun ke atas tidak bisa dihubungi anak di bawah 13 tahun.
 - Hapus akun sendiri.
 - Kunci aplikasi: kunci layar lokal di perangkat memakai sidik jari atau PIN (WebAuthn).
 - Batas percobaan masuk dan pendaftaran untuk mengurangi penyalahgunaan.
@@ -429,6 +430,7 @@ Semua endpoint di bawah `/api/`. Endpoint yang butuh login memakai header `Autho
 - **Perpustakaan lagu bebas** hanya boleh diisi lagu yang benar-benar berlisensi CC atau Public Domain. Pemilik bertanggung jawab memeriksa lisensinya. Atribusi (artis dan sumber) wajib dicantumkan.
 - **Batas penyimpanan Cloudinary** bisa habis kalau pengguna banyak mengunggah. Pantau pemakaian di dashboard Cloudinary.
 - **SQLite lokal** cocok untuk percobaan. Untuk pengguna sungguhan, pakai PostgreSQL.
+- **Usia dihitung dari tahun lahir saja**, jadi bisa meleset sampai setahun. Remaja 13 sampai 17 tahun masih bisa chat dengan orang dewasa seperti biasa.
 - **Kode email bukan CAPTCHA.** Bot yang memakai email sekali pakai atau banyak akun email tetap bisa lolos. Kalau serangan masih terjadi, tambahkan CAPTCHA (misalnya Cloudflare Turnstile).
 
 ---

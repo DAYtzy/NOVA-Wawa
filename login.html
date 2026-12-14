@@ -29,6 +29,7 @@
     <form id="register-form" hidden>
       <label>Nama Lengkap<input name="full_name" required maxlength="100"></label>
       <label>Tahun Lahir<input type="number" name="birth_year" inputmode="numeric" placeholder="2000" required></label>
+      <label id="parent-wrap" style="display:none">Email orang tua (wajib jika umur di bawah 13 tahun)<input type="email" name="parent_email" maxlength="120" autocomplete="off"></label>
       <label>Email<input type="email" name="email" required autocomplete="email"></label>
       <label>Password (min. 8 karakter)<input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
       <label class="chk"><input type="checkbox" name="agree" required><span>Saya setuju dengan <a href="terms.html" target="_blank" rel="noopener">Syarat Penggunaan</a> dan <a href="privacy.html" target="_blank" rel="noopener">Kebijakan Privasi</a>.</span></label>

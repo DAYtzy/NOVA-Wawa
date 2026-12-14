@@ -371,3 +371,11 @@ class OtpCode(Base):  # kode 6 digit yang dikirim ke email untuk masuk atau daft
     attempts = Column(Integer, default=0)
     expires_at = Column(DateTime)
     created_at = Column(DateTime)
+
+
+class ChildGuard(Base):  # akun anak di bawah 13 tahun: aktif setelah orang tua menyetujui lewat email
+    __tablename__ = "child_guard"
+    player_id = Column(String(12), primary_key=True)
+    parent_email = Column(String(120), nullable=False)
+    approved = Column(Boolean, default=False)
+    created_at = Column(DateTime, server_default=func.now())
