@@ -1670,6 +1670,7 @@ async function initDashboard() {
   $("#legalbtn").onclick = () => window.open("terms.html", "_blank", "noopener");
   /* ----- tema tampilan: 5 pilihan siap pakai + custom (tersimpan per perangkat) ----- */
   const THEMES = [
+    { id: "krem", name: "Krem Lembut", c1: "#b8655d", c2: "#6d8fb0", bg: "#f7f3ea" },
     { id: "violet", name: "Klasik", c1: "#FFD93D", c2: "#FF4757", bg: "#FFF6DC" },
     { id: "neon", name: "Nova Ungu", c1: "#6C5CE7", c2: "#5B8DF0", bg: "#0b0b14" },
     { id: "forest", name: "Hutan", c1: "#2ED573", c2: "#2f9e8f", bg: "#0d1f14" },
@@ -1768,7 +1769,7 @@ async function initDashboard() {
   (() => { const id = localStorage.getItem("nova_navstyle") || "classic"; $("#navsub").textContent = (NAVSTYLES.find((x) => x.id === id) || {}).name || "Klasik"; })();
   window.addEventListener("resize", moveNavInd);
   function openThemePicker() {
-    const _th = localStorage.getItem("nova_theme"); const cur = _th === null ? "neon" : (_th || "violet");
+    const _th = localStorage.getItem("nova_theme"); const cur = _th === null ? "krem" : (_th || "violet");
     const back = mk("div", null, "dlg-back"), box = mk("div", null, "dlg");
     box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", "thm-t");
     const h = mk("h2", "Pilih tema"); h.id = "thm-t"; box.append(h);
@@ -2018,7 +2019,7 @@ async function initDashboard() {
   $("#bgbtn").onclick = openBgEditor;
   loadAccountTheme();  // dipanggil di sini: semua variabel tema sudah terdeklarasi
   $("#thmbtn").onclick = openThemePicker;
-  (() => { const _st = localStorage.getItem("nova_theme"); const id = _st === null ? "neon" : (_st || "violet"); $("#thmsub").textContent = id === "custom" ? "Custom" : (THEMES.find((x) => x.id === id) || {}).name || "Klasik"; })();
+  (() => { const _st = localStorage.getItem("nova_theme"); const id = _st === null ? "krem" : (_st || "violet"); $("#thmsub").textContent = id === "custom" ? "Custom" : (THEMES.find((x) => x.id === id) || {}).name || "Klasik"; })();
   $("#verifybtn").onclick = async () => { try { await api("/email/resend", { method: "POST" }); toast("Tautan verifikasi dikirim. Cek kotak masuk dan folder spam."); } catch (e) { toast(e.message); } };
   $("#delbtn").onclick = async () => {
     const r = await dialog({ title: "Hapus akun?", desc: "Akun, pesan, kontak, story, foto dan video, serta grup dan saluran milikmu dihapus permanen. Tidak bisa dibatalkan.", fields: [{ name: "pw", label: "Masukkan password untuk konfirmasi", type: "password", auto: "current-password", required: true }], ok: "Hapus permanen" });

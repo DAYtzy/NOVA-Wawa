@@ -707,6 +707,9 @@ label{gap:.5rem}
 .panduan li{margin:.3rem 0}
 .hint{margin:0;font-size:.95rem;font-weight:500;opacity:.9;line-height:1.5}
 
+/* ---- tema default: krem lembut (terang, tenang) ---- */
+:root[data-theme="krem"]{--bg:#f7f3ea;--y:#efe2c6;--red:#b8655d;--ink:var(--c-ink,#2f3437);--mut:#6f6a5f;--grn:#5f9a72;--blue:#6d8fb0;--card:#fffdf8;--card-ink:var(--ink);--bd:#e2dacb;--shadow:rgba(90,70,40,.14)}
+
 /* ---- tampilan sesuai usia ---- */
 /* Lansia (60 tahun ke atas) dan halaman masuk: warna lembut, tanpa animasi dan bayangan, menu disederhanakan */
 :root[data-age="lansia"],html:has(>body[data-page="login"]){--bg:#f4f2ec;--card:#fbfaf6;--card-ink:#2f3437;--ink:#2f3437;--mut:#6d7377;--y:#dfe9e4;--red:#b4534f;--blue:#5f7f9e;--grn:#5f8a68;--bd:#d6d2c7;--shadow:transparent}
