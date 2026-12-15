@@ -731,3 +731,9 @@ html.has-bg body[data-page="dashboard"] .nav{background:color-mix(in srgb,var(--
 .mbar .mtxt{flex:1;min-width:0;display:grid;gap:.1rem}
 #mtitle{font-size:.95rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #mseek{height:4px;margin:0;accent-color:var(--red)}
+
+/* ---- daftar lagu langsung tampil di Profil ---- */
+.mlist{display:grid;gap:.4rem;margin:0 0 .7rem}
+.mrow{display:flex;align-items:center;gap:.5rem;padding:.45rem .6rem;border-radius:var(--r-sm);background:var(--card);border:1px solid var(--bd)}
+.mrow a{font-size:.85rem;color:var(--mut)}
+html[data-age="lansia"] #ownlist,html[data-age="lansia"] #liblist{display:none!important}

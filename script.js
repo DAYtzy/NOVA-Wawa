@@ -1267,6 +1267,7 @@ async function initDashboard() {
     const cur = mIdx >= 0 && queue[mIdx] ? queue[mIdx] : queue[0];
     $("#mtitle").textContent = cur ? (qSrc === "own" ? "Lagu" : (cur.artist ? cur.title + " — " + cur.artist : cur.title)) : "Belum ada lagu";
     $("#mplay").textContent = aud.paused ? "▶" : "⏸";
+    drawOwnInline();
   }
   function playAt(i) {
     if (!queue.length) return;
@@ -1311,6 +1312,7 @@ async function initDashboard() {
     const bClose = mk("button", "Tutup", "btn full ghost"); bClose.type = "button";
     let busy = false;
     const draw = () => {
+      drawOwnInline();
       bAdd.disabled = busy || music.tracks.length >= (music.max || 10);
       list.replaceChildren(...(music.tracks.length ? music.tracks.map((t, i) => {
         const row = mk("div"); row.style.cssText = "display:flex;align-items:center;gap:.4rem";
@@ -1374,7 +1376,7 @@ async function initDashboard() {
         if (t.source) { const a = document.createElement("a"); a.href = t.source; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "Sumber"; row.append(a); }
         if (lib.owner) {
           const del = mk("button", "Hapus", "btn ghost"); del.type = "button";
-          del.onclick = async () => { try { await api("/library/delete", { method: "POST", body: JSON.stringify({ id: t.id }) }); lib = await api("/library"); drawList(); } catch (e) { toast(e.message || "Gagal menghapus."); } };
+          del.onclick = async () => { try { await api("/library/delete", { method: "POST", body: JSON.stringify({ id: t.id }) }); lib = await api("/library"); drawList(); loadLibInline(); } catch (e) { toast(e.message || "Gagal menghapus."); } };
           row.append(del);
         }
         return row;
@@ -1404,7 +1406,7 @@ async function initDashboard() {
           const up = await (await fetch(sg.upload_url, { method: "POST", body: fd })).json();
           if (!up.public_id && !up.secure_url) throw new Error("Upload gagal, coba lagi.");
           await api("/library", { method: "POST", body: JSON.stringify({ public_id: sg.public_id, title: fTitle.value.trim() || f.name.replace(/\.[^.]+$/, ""), artist: fArtist.value.trim(), license: fLic.value, source: fSource.value.trim() }) });
-          lib = await api("/library"); drawList();
+          lib = await api("/library"); drawList(); loadLibInline();
           toast("Lagu ditambahkan ke perpustakaan.");
           fFile.value = ""; fTitle.value = ""; fArtist.value = ""; fSource.value = "";
         } catch (e) { toast(e.message || "Gagal menambah lagu."); }
@@ -1419,6 +1421,39 @@ async function initDashboard() {
     back.append(box); document.body.append(back);
     drawList();
   }
+  // ---- daftar lagu langsung tampil di Profil, tidak perlu membuka dialog dulu ----
+  let ownKey = "";
+  function drawOwnInline() {
+    const box = document.getElementById("ownlist"); if (!box) return;
+    const key = music.tracks.map((t) => t.id).join(",");
+    if (key === ownKey) return;
+    ownKey = key;
+    box.replaceChildren(...(music.tracks.length ? music.tracks.map((t, i) => {
+      const row = mk("div", null, "mrow");
+      const name = mk("span", "Lagu"); name.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+      const play = mk("button", "▶", "btn ghost"); play.type = "button";
+      play.onclick = () => { queue = music.tracks; qSrc = "own"; playAt(i); };
+      row.append(name, play);
+      return row;
+    }) : [mk("p", "Belum ada lagu. Tekan Lagu saya untuk menambah.", "hint")]));
+  }
+  function drawLibInline(tracks) {
+    const box = document.getElementById("liblist"); if (!box) return;
+    box.replaceChildren(...(tracks.length ? tracks.map((t, i) => {
+      const row = mk("div", null, "mrow");
+      const info = mk("div"); info.style.cssText = "flex:1;min-width:0;overflow:hidden";
+      info.append(mk("b", t.title), mk("small", (t.artist || "") + " · " + (t.license || "")));
+      const play = mk("button", "▶", "btn ghost"); play.type = "button";
+      play.onclick = () => playList(tracks, i, "lib");
+      row.append(info, play);
+      if (t.source) { const a = document.createElement("a"); a.href = t.source; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "Sumber"; row.append(a); }
+      return row;
+    }) : [mk("p", "Belum ada lagu bebas.", "hint")]));
+  }
+  async function loadLibInline() {
+    try { const lib = await api("/library"); drawLibInline((lib && lib.tracks) || []); } catch (e) {}
+  }
+  loadLibInline();
   $("#musicbtn").onclick = openMusicDialog;
   $("#libbtn").onclick = openLibrary;
   loadMusic();
