@@ -31,6 +31,7 @@
     var type = b.type === "image" || b.type === "video" ? b.type : "none";
     var url = typeof b.url === "string" && b.url.indexOf("https://res.cloudinary.com/") === 0 ? b.url : "";
     if (!url) type = "none";
+    root.classList.toggle("has-bg", type !== "none");
     var op = clamp(b.opacity, 10, 100, 100), bl = clamp(b.blur, 0, 20, 0);
     var el = document.getElementById("novaBg");
     if (el) {

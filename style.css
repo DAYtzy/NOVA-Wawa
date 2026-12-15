@@ -718,3 +718,8 @@ html[data-age="lansia"] *,html[data-age="lansia"] *::before,html[data-age="lansi
 html[data-age="lansia"] .bgv,html[data-age="lansia"] .shade,html[data-age="lansia"] .splash,html[data-age="lansia"] .ann{display:none!important}
 html[data-age="lansia"] #thmbtn,html[data-age="lansia"] #storybtn,html[data-age="lansia"] #musicbtn,html[data-age="lansia"] #libbtn,html[data-age="lansia"] .card2.sw,html[data-age="lansia"] #mbar{display:none!important}
 html[data-age="anak"] #newgrp,html[data-age="anak"] #storybtn{display:none!important}
+
+/* ---- latar gambar/video: satu latar yang menyambung di seluruh layar (tidak terbagi dua) ---- */
+html.has-bg body[data-page="dashboard"] main,html.has-bg body[data-page="dashboard"] #room{background:transparent}
+html.has-bg body[data-page="dashboard"] #top{right:0!important;width:auto!important;border-right:0;background:color-mix(in srgb,var(--y) 82%,transparent);backdrop-filter:blur(8px)}
+html.has-bg body[data-page="dashboard"] .nav{background:color-mix(in srgb,var(--card) 72%,transparent);backdrop-filter:blur(8px)}
