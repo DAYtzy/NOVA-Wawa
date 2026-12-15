@@ -90,6 +90,26 @@
     <ul id="xlist" class="list"></ul>
     <p id="empty-x" class="hint">Belum ada saluran.</p>
   </section>
+  <section id="pusat" hidden>
+    <div class="pusat-head">
+      <button id="pusat-play" class="btn pusat-play" type="button">▶ Putar semua</button>
+      <p id="pusat-sub" class="pusat-sub"></p>
+    </div>
+    <details id="pusat-form" class="pusat-form" hidden>
+      <summary>Tambah lagu bebas (pemilik)</summary>
+      <div class="pusat-fields">
+        <input id="pu-title" placeholder="Judul lagu" maxlength="120" aria-label="Judul lagu">
+        <input id="pu-artist" placeholder="Nama artis (wajib)" maxlength="120" aria-label="Nama artis">
+        <input id="pu-source" placeholder="Link sumber https://... (wajib)" aria-label="Link sumber">
+        <select id="pu-lic" aria-label="Lisensi"></select>
+        <input id="pu-file" type="file" accept="audio/*" aria-label="Berkas lagu">
+        <button id="pu-up" class="btn" type="button">Unggah lagu</button>
+        <p id="pu-status" class="hint"></p>
+      </div>
+    </details>
+    <ul id="pusat-list" class="pusat-list"></ul>
+    <p id="pusat-empty" class="hint" hidden>Belum ada lagu di pusat lagu.</p>
+  </section>
   <section id="calls" hidden><ul id="calllist" class="list"></ul><p id="empty-calls" class="hint">Belum ada panggilan. Buka chat teman lalu tap ikon telepon atau video.</p></section>
   <section id="profile" hidden>
     <div class="pcard">
@@ -108,8 +128,7 @@
     <div class="card2 sw"><span class="lead-emo" aria-hidden="true">🎵</span><span><b>Putar musik di dashboard</b><small>Pemutar lagu tampil di atas daftar chat</small></span><button id="swmusic" class="swb" role="switch" aria-checked="true" aria-label="Putar musik"></button></div>
     <button id="musicbtn" class="card2 setr"><span class="lead-emo" aria-hidden="true">🎶</span><span><b>Lagu saya</b><small id="musicsub">Belum ada lagu</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <div id="ownlist" class="mlist"></div>
-    <button id="libbtn" class="card2 setr"><span class="lead-emo" aria-hidden="true">📚</span><span><b>Perpustakaan lagu bebas</b><small>Lagu berlisensi bebas untuk semua orang</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
-    <div id="liblist" class="mlist"></div>
+    <button id="libbtn" class="card2 setr"><span class="lead-emo" aria-hidden="true">📚</span><span><b>Pusat lagu</b><small>Semua lagu bebas, siap diputar</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <p class="lab">PRIVASI</p>
     <button id="storybtn" class="card2 setr"><svg class="ic lead"><use href="#i-story"/></svg><span><b>Siapa yang bisa melihat story-ku</b><small id="storysub"></small></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <button id="seenbtn" class="card2 setr"><svg class="ic lead"><use href="#i-clock"/></svg><span><b>Terakhir dilihat dan status online</b><small id="seensub"></small></span><svg class="ic"><use href="#i-chev"/></svg></button>

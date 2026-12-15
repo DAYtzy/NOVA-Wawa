@@ -287,22 +287,22 @@ async function initDashboard() {
   });
   const pick = (max, q, lim) => new Promise((res) => { const f = $("#pick"); f.value = ""; f.onchange = () => f.files[0] && resize(f.files[0], max, q, lim).then(res); f.click(); });
 
-  const SCREENS = ["home", "upd", "calls", "profile", "room", "explore", "admin"];
-  const loaders = { upd: () => { loadStories(); loadRooms(); }, calls: loadCalls, explore: loadRooms, profile: () => refreshPush(), admin: () => { $("#abanner").value = me.announce || ""; loadAdmin(); } };
-  const TITLES = { home: "NOVA WAWA", upd: "Pembaruan", calls: "Panggilan", profile: "Profil", explore: "Cari Saluran", admin: "Panel Owner" };
+  const SCREENS = ["home", "upd", "calls", "profile", "room", "explore", "admin", "pusat"];
+  const loaders = { upd: () => { loadStories(); loadRooms(); }, calls: loadCalls, explore: loadRooms, pusat: () => loadPusat(), profile: () => refreshPush(), admin: () => { $("#abanner").value = me.announce || ""; loadAdmin(); } };
+  const TITLES = { home: "NOVA WAWA", upd: "Pembaruan", calls: "Panggilan", profile: "Profil", explore: "Cari Saluran", admin: "Panel Owner", pusat: "Pusat lagu" };
   function show(id) {
     const wide = matchMedia("(min-width:900px)").matches;  // komputer: daftar chat tetap terlihat di kiri saat chat dibuka di kanan
     const prevId = st.screen;
-    st.screen = id; if (id !== "room" && id !== "explore" && id !== "admin") st.tab = id;
+    st.screen = id; if (id !== "room" && id !== "explore" && id !== "admin" && id !== "pusat") st.tab = id;
     const base = wide && id === "room" ? st.tab : id;
     SCREENS.forEach((s) => ($("#" + s).hidden = s !== id && !(wide && id === "room" && s === st.tab)));
     if (TITLES[id]) {
       $("#htitle").textContent = TITLES[id]; $("#top").classList.toggle("c", id !== "home");
-      $("#clock").hidden = id !== "home"; $("#hback").hidden = !["explore", "admin"].includes(id); $("#hnew").hidden = id !== "upd";
+      $("#clock").hidden = id !== "home"; $("#hback").hidden = !["explore", "admin", "pusat"].includes(id); $("#hnew").hidden = id !== "upd";
     }
     $("#fab").hidden = !["home", "upd"].includes(base); $("#fabt").hidden = base !== "upd";
-    $(".nav").hidden = (id === "room" && !wide) || id === "explore";
-    document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("on", b.dataset.s === (base === "explore" ? "upd" : base === "admin" ? "profile" : base)));
+    $(".nav").hidden = (id === "room" && !wide) || id === "explore" || id === "pusat";
+    document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("on", b.dataset.s === (base === "explore" ? "upd" : base === "admin" || base === "pusat" ? "profile" : base)));
     moveNavInd();
     if (prevId !== id) { const el = $("#" + id); el.classList.remove("pagein"); void el.offsetWidth; el.classList.add("pagein"); }
     if (loaders[id]) loaders[id]();
@@ -820,7 +820,7 @@ async function initDashboard() {
   }[st.tab] || (() => {}))();
   $("#fabt").onclick = () => storyText();
   $("#hnew").onclick = () => newChannel();
-  $("#hback").onclick = () => show(st.screen === "admin" ? "profile" : "upd");
+  $("#hback").onclick = () => show(st.screen === "admin" || st.screen === "pusat" ? "profile" : "upd");
   $("#explore-btn").onclick = () => show("explore");
   $("#xsearch").oninput = render;
 
@@ -1437,25 +1437,59 @@ async function initDashboard() {
       return row;
     }) : [mk("p", "Belum ada lagu. Tekan Lagu saya untuk menambah.", "hint")]));
   }
-  function drawLibInline(tracks) {
-    const box = document.getElementById("liblist"); if (!box) return;
-    box.replaceChildren(...(tracks.length ? tracks.map((t, i) => {
-      const row = mk("div", null, "mrow");
-      const info = mk("div"); info.style.cssText = "flex:1;min-width:0;overflow:hidden";
+  // ---- pusat lagu: semua lagu langsung tampil, pemilik bisa menambah lagu bebas ----
+  let pusatLib = { tracks: [], licenses: [], owner: false };
+  function drawPusat() {
+    const list = document.getElementById("pusat-list"); if (!list) return;
+    const tracks = pusatLib.tracks || [];
+    $("#pusat-sub").textContent = tracks.length ? tracks.length + " lagu · berlisensi bebas" : "";
+    $("#pusat-empty").hidden = tracks.length > 0;
+    $("#pusat-play").hidden = tracks.length === 0;
+    $("#pusat-form").hidden = !pusatLib.owner;
+    const lic = $("#pu-lic");
+    if (lic.options.length === 0) (pusatLib.licenses || []).forEach((l) => { const o = document.createElement("option"); o.value = l; o.textContent = l; lic.append(o); });
+    list.replaceChildren(...tracks.map((t, i) => {
+      const row = mk("li", null, "pusat-row");
+      row.tabIndex = 0; row.setAttribute("role", "button"); row.setAttribute("aria-label", "Putar " + t.title);
+      const play = () => playList(tracks, i, "lib");
+      row.onclick = play;
+      row.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); play(); } };
+      const info = mk("span", null, "pusat-info");
       info.append(mk("b", t.title), mk("small", (t.artist || "") + " · " + (t.license || "")));
-      const play = mk("button", "▶", "btn ghost"); play.type = "button";
-      play.onclick = () => playList(tracks, i, "lib");
-      row.append(info, play);
-      if (t.source) { const a = document.createElement("a"); a.href = t.source; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "Sumber"; row.append(a); }
+      const go = mk("span", "▶", "pusat-go"); go.setAttribute("aria-hidden", "true");
+      row.append(mk("span", "♪", "pusat-thumb"), info, go);
+      if (t.source) { const a = document.createElement("a"); a.href = t.source; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "Sumber"; a.className = "pusat-src"; a.onclick = (e) => e.stopPropagation(); row.append(a); }
       return row;
-    }) : [mk("p", "Belum ada lagu bebas.", "hint")]));
+    }));
   }
-  async function loadLibInline() {
-    try { const lib = await api("/library"); drawLibInline((lib && lib.tracks) || []); } catch (e) {}
+  async function loadPusat() {
+    try { pusatLib = (await api("/library")) || pusatLib; } catch (e) { toast(e.message || "Gagal memuat pusat lagu."); }
+    drawPusat();
   }
-  loadLibInline();
+  function loadLibInline() { return loadPusat(); }
+  $("#pusat-play").onclick = () => { if (pusatLib.tracks && pusatLib.tracks.length) playList(pusatLib.tracks, 0, "lib"); };
+  $("#pu-up").onclick = async () => {
+    const f = $("#pu-file").files[0], status = $("#pu-status"), btn = $("#pu-up");
+    if (!f) return toast("Pilih berkas lagu dulu.");
+    if (!$("#pu-artist").value.trim()) return toast("Nama artis wajib diisi.");
+    if (!/^https:\/\//.test($("#pu-source").value.trim())) return toast("Link sumber harus https://");
+    if (f.size > 12 * 1024 * 1024) return toast("Lagu maksimal 12 MB.");
+    btn.disabled = true; status.textContent = "Mengunggah...";
+    try {
+      const sg = await api("/library/sign", { method: "POST", body: "{}" });
+      const fd = new FormData(); fd.append("file", f);
+      Object.entries(sg.fields).forEach(([k, v]) => fd.append(k, v));
+      const up = await (await fetch(sg.upload_url, { method: "POST", body: fd })).json();
+      if (!up.public_id && !up.secure_url) throw new Error("Upload gagal, coba lagi.");
+      await api("/library", { method: "POST", body: JSON.stringify({ public_id: sg.public_id, title: $("#pu-title").value.trim() || f.name.replace(/\.[^.]+$/, ""), artist: $("#pu-artist").value.trim(), license: $("#pu-lic").value, source: $("#pu-source").value.trim() }) });
+      toast("Lagu ditambahkan ke pusat lagu.");
+      $("#pu-file").value = ""; $("#pu-title").value = ""; $("#pu-artist").value = ""; $("#pu-source").value = "";
+      await loadPusat();
+    } catch (e) { toast(e.message || "Gagal mengunggah."); }
+    finally { status.textContent = ""; btn.disabled = false; }
+  };
   $("#musicbtn").onclick = openMusicDialog;
-  $("#libbtn").onclick = openLibrary;
+  $("#libbtn").onclick = () => show("pusat");
   loadMusic();
   $("#pst").onclick = async () => {
     const r = await dialog({ title: "Ubah profil", fields: [{ name: "n", label: "Nama", value: me.full_name || "", max: 60, required: true }, { name: "s", label: "Status kamu", value: me.status || "", max: 80, placeholder: "Contoh: sibuk" }], ok: "Simpan" });
