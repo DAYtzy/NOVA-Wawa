@@ -1265,7 +1265,7 @@ async function initDashboard() {
     $("#swmusic").setAttribute("aria-checked", String(music.on));
     $("#musicsub").textContent = music.tracks.length ? music.tracks.length + " lagu · " + (music.on ? "aktif" : "mati") : "Belum ada lagu";
     const cur = mIdx >= 0 && queue[mIdx] ? queue[mIdx] : queue[0];
-    $("#mtitle").textContent = cur ? (cur.artist ? cur.title + " — " + cur.artist : cur.title) : "Belum ada lagu";
+    $("#mtitle").textContent = cur ? (qSrc === "own" ? "Lagu" : (cur.artist ? cur.title + " — " + cur.artist : cur.title)) : "Belum ada lagu";
     $("#mplay").textContent = aud.paused ? "▶" : "⏸";
   }
   function playAt(i) {
@@ -1314,7 +1314,7 @@ async function initDashboard() {
       bAdd.disabled = busy || music.tracks.length >= (music.max || 10);
       list.replaceChildren(...(music.tracks.length ? music.tracks.map((t, i) => {
         const row = mk("div"); row.style.cssText = "display:flex;align-items:center;gap:.4rem";
-        const name = mk("span", t.title); name.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+        const name = mk("span", "Lagu"); name.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
         const play = mk("button", "▶", "btn ghost"); play.type = "button"; play.onclick = () => { queue = music.tracks; qSrc = "own"; playAt(i); };
         const del = mk("button", "Hapus", "btn ghost"); del.type = "button"; del.onclick = () => removeTrack(t.id).then(draw);
         row.append(name, mk("small", fmtMs(t.dur)), play, del);
@@ -1329,7 +1329,7 @@ async function initDashboard() {
       Object.entries(sg.fields).forEach(([k, v]) => fd.append(k, v));
       const up = await (await fetch(sg.upload_url, { method: "POST", body: fd })).json();
       if (!up.public_id && !up.secure_url) throw new Error("gagal diunggah");
-      await api("/music", { method: "POST", body: JSON.stringify({ public_id: sg.public_id, title: file.name.replace(/\.[^.]+$/, "") }) });
+      await api("/music", { method: "POST", body: JSON.stringify({ public_id: sg.public_id, title: "Lagu" }) });
     };
     const addFiles = async (files) => {
       const room = (music.max || 30) - music.tracks.length;

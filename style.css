@@ -723,3 +723,11 @@ html[data-age="anak"] #newgrp,html[data-age="anak"] #storybtn{display:none!impor
 html.has-bg body[data-page="dashboard"] main,html.has-bg body[data-page="dashboard"] #room{background:transparent}
 html.has-bg body[data-page="dashboard"] #top{right:0!important;width:auto!important;border-right:0;background:color-mix(in srgb,var(--y) 82%,transparent);backdrop-filter:blur(8px)}
 html.has-bg body[data-page="dashboard"] .nav{background:color-mix(in srgb,var(--card) 72%,transparent);backdrop-filter:blur(8px)}
+
+/* ---- pemutar lagu: ringkas dan lembut, judul cukup "Lagu" ---- */
+.mbar{gap:.45rem;padding:.4rem .55rem;border-radius:14px;box-shadow:none;background:var(--card);border:1px solid var(--bd)}
+.mbar .mbtn{width:36px;height:36px;min-width:36px;padding:0;border:0;border-radius:50%;background:var(--y);color:var(--ink);font-size:.9rem;display:grid;place-items:center;cursor:pointer}
+.mbar #mplay{background:var(--red);color:#fff}
+.mbar .mtxt{flex:1;min-width:0;display:grid;gap:.1rem}
+#mtitle{font-size:.95rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#mseek{height:4px;margin:0;accent-color:var(--red)}
