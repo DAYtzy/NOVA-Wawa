@@ -18,6 +18,7 @@
 <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z"/></symbol>
 <symbol id="i-video" viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l6-3v10l-6-3"/></symbol>
 <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></symbol>
+<symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
 <symbol id="i-userplus" viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M2 21c0-4 3.6-7 8-7M19 8v6M16 11h6"/></symbol>
 <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c3 0 5 2 5 5"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -90,6 +91,12 @@
     <ul id="xlist" class="list"></ul>
     <p id="empty-x" class="hint">Belum ada saluran.</p>
   </section>
+  <section id="musik" hidden>
+    <div class="card2 sw"><span class="lead-emo" aria-hidden="true">🎵</span><span><b>Putar musik di dashboard</b><small>Pemutar lagu tampil di atas daftar chat</small></span><button id="swmusic" class="swb" role="switch" aria-checked="true" aria-label="Putar musik"></button></div>
+    <button id="musicbtn" class="card2 setr"><span class="lead-emo" aria-hidden="true">🎶</span><span><b>Lagu saya</b><small id="musicsub">Belum ada lagu</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
+    <div id="ownlist" class="mlist"></div>
+    <button id="libbtn" class="card2 setr"><span class="lead-emo" aria-hidden="true">📚</span><span><b>Pusat lagu</b><small>Semua lagu bebas, siap diputar</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
+  </section>
   <section id="pusat" hidden>
     <div class="pusat-head">
       <button id="pusat-play" class="btn pusat-play" type="button">▶ Putar semua</button>
@@ -124,11 +131,6 @@
       </div>
     </div>
     <div class="card2 sw"><svg class="ic lead"><use href="#i-globe"/></svg><span><b>Profil Publik</b><small>Siapa pun bisa melihat foto dan statusmu</small></span><button id="swpub" class="swb" role="switch" aria-checked="true" aria-label="Profil publik"></button></div>
-    <p class="lab">MUSIK</p>
-    <div class="card2 sw"><span class="lead-emo" aria-hidden="true">🎵</span><span><b>Putar musik di dashboard</b><small>Pemutar lagu tampil di atas daftar chat</small></span><button id="swmusic" class="swb" role="switch" aria-checked="true" aria-label="Putar musik"></button></div>
-    <button id="musicbtn" class="card2 setr"><span class="lead-emo" aria-hidden="true">🎶</span><span><b>Lagu saya</b><small id="musicsub">Belum ada lagu</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
-    <div id="ownlist" class="mlist"></div>
-    <button id="libbtn" class="card2 setr"><span class="lead-emo" aria-hidden="true">📚</span><span><b>Pusat lagu</b><small>Semua lagu bebas, siap diputar</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <p class="lab">PRIVASI</p>
     <button id="storybtn" class="card2 setr"><svg class="ic lead"><use href="#i-story"/></svg><span><b>Siapa yang bisa melihat story-ku</b><small id="storysub"></small></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <button id="seenbtn" class="card2 setr"><svg class="ic lead"><use href="#i-clock"/></svg><span><b>Terakhir dilihat dan status online</b><small id="seensub"></small></span><svg class="ic"><use href="#i-chev"/></svg></button>
@@ -220,6 +222,7 @@
   <button data-s="home" class="on"><svg class="ic"><use href="#i-chat"/></svg><span>Chat</span></button>
   <button data-s="upd"><svg class="ic"><use href="#i-news"/></svg><span>Pembaruan</span></button>
   <button data-s="calls"><svg class="ic"><use href="#i-phone"/></svg><span>Panggilan</span></button>
+  <button data-s="musik"><svg class="ic"><use href="#i-music"/></svg><span>Musik</span></button>
   <button data-s="profile"><svg class="ic"><use href="#i-user"/></svg><span>Profil</span></button>
 </nav>
 <input id="pick" type="file" accept="image/*" hidden>

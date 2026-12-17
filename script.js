@@ -287,9 +287,9 @@ async function initDashboard() {
   });
   const pick = (max, q, lim) => new Promise((res) => { const f = $("#pick"); f.value = ""; f.onchange = () => f.files[0] && resize(f.files[0], max, q, lim).then(res); f.click(); });
 
-  const SCREENS = ["home", "upd", "calls", "profile", "room", "explore", "admin", "pusat"];
-  const loaders = { upd: () => { loadStories(); loadRooms(); }, calls: loadCalls, explore: loadRooms, pusat: () => loadPusat(), profile: () => refreshPush(), admin: () => { $("#abanner").value = me.announce || ""; loadAdmin(); } };
-  const TITLES = { home: "NOVA WAWA", upd: "Pembaruan", calls: "Panggilan", profile: "Profil", explore: "Cari Saluran", admin: "Panel Owner", pusat: "Pusat lagu" };
+  const SCREENS = ["home", "upd", "calls", "profile", "room", "explore", "admin", "pusat", "musik"];
+  const loaders = { upd: () => { loadStories(); loadRooms(); }, calls: loadCalls, explore: loadRooms, pusat: () => loadPusat(), musik: () => drawOwnInline(), profile: () => refreshPush(), admin: () => { $("#abanner").value = me.announce || ""; loadAdmin(); } };
+  const TITLES = { home: "NOVA WAWA", upd: "Pembaruan", calls: "Panggilan", profile: "Profil", explore: "Cari Saluran", admin: "Panel Owner", pusat: "Pusat lagu", musik: "Musik" };
   function show(id) {
     const wide = matchMedia("(min-width:900px)").matches;  // komputer: daftar chat tetap terlihat di kiri saat chat dibuka di kanan
     const prevId = st.screen;
@@ -302,7 +302,7 @@ async function initDashboard() {
     }
     $("#fab").hidden = !["home", "upd"].includes(base); $("#fabt").hidden = base !== "upd";
     $(".nav").hidden = (id === "room" && !wide) || id === "explore" || id === "pusat";
-    document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("on", b.dataset.s === (base === "explore" ? "upd" : base === "admin" || base === "pusat" ? "profile" : base)));
+    document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("on", b.dataset.s === (base === "explore" ? "upd" : base === "admin" ? "profile" : base === "pusat" ? "musik" : base)));
     moveNavInd();
     if (prevId !== id) { const el = $("#" + id); el.classList.remove("pagein"); void el.offsetWidth; el.classList.add("pagein"); }
     if (loaders[id]) loaders[id]();
@@ -820,7 +820,7 @@ async function initDashboard() {
   }[st.tab] || (() => {}))();
   $("#fabt").onclick = () => storyText();
   $("#hnew").onclick = () => newChannel();
-  $("#hback").onclick = () => show(st.screen === "admin" || st.screen === "pusat" ? "profile" : "upd");
+  $("#hback").onclick = () => show(st.screen === "admin" ? "profile" : st.screen === "pusat" ? "musik" : "upd");
   $("#explore-btn").onclick = () => show("explore");
   $("#xsearch").oninput = render;
 
