@@ -792,3 +792,6 @@ html[data-age="lansia"] .nav [data-s="musik"]{display:none!important}
 .nav-pick{display:grid;gap:.45rem}
 .nav-opt{min-height:48px;padding:.55rem .9rem;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--ink);font:600 .95rem var(--font);text-align:left;cursor:pointer}
 .nav-opt.on{background:var(--y);border-color:var(--ink)}
+
+/* ---- tab Edit di menu bawah: label tetap muat di layar kecil ---- */
+@media (max-width:420px){.nav button span{font-size:.62rem;white-space:nowrap}}

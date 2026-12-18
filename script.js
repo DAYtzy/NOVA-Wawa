@@ -293,16 +293,16 @@ async function initDashboard() {
   function show(id) {
     const wide = matchMedia("(min-width:900px)").matches;  // komputer: daftar chat tetap terlihat di kiri saat chat dibuka di kanan
     const prevId = st.screen;
-    st.screen = id; if (id !== "room" && id !== "explore" && id !== "admin" && id !== "pusat" && id !== "edit") st.tab = id;
+    st.screen = id; if (id !== "room" && id !== "explore" && id !== "admin" && id !== "pusat") st.tab = id;
     const base = wide && id === "room" ? st.tab : id;
     SCREENS.forEach((s) => ($("#" + s).hidden = s !== id && !(wide && id === "room" && s === st.tab)));
     if (TITLES[id]) {
       $("#htitle").textContent = TITLES[id]; $("#top").classList.toggle("c", id !== "home");
-      $("#clock").hidden = id !== "home"; $("#hback").hidden = !["explore", "admin", "pusat", "edit"].includes(id); $("#hnew").hidden = id !== "upd";
+      $("#clock").hidden = id !== "home"; $("#hback").hidden = !["explore", "admin", "pusat"].includes(id); $("#hnew").hidden = id !== "upd";
     }
     $("#fab").hidden = !["home", "upd"].includes(base); $("#fabt").hidden = base !== "upd";
-    $(".nav").hidden = (id === "room" && !wide) || id === "explore" || id === "pusat" || id === "edit";
-    document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("on", b.dataset.s === (base === "explore" ? "upd" : base === "admin" ? "profile" : base === "pusat" ? "musik" : base === "edit" ? "profile" : base)));
+    $(".nav").hidden = (id === "room" && !wide) || id === "explore" || id === "pusat";
+    document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("on", b.dataset.s === (base === "explore" ? "upd" : base === "admin" ? "profile" : base === "pusat" ? "musik" : base)));
     moveNavInd();
     if (prevId !== id) { const el = $("#" + id); el.classList.remove("pagein"); void el.offsetWidth; el.classList.add("pagein"); }
     if (loaders[id]) loaders[id]();
@@ -820,7 +820,7 @@ async function initDashboard() {
   }[st.tab] || (() => {}))();
   $("#fabt").onclick = () => storyText();
   $("#hnew").onclick = () => newChannel();
-  $("#hback").onclick = () => show(st.screen === "admin" || st.screen === "edit" ? "profile" : st.screen === "pusat" ? "musik" : "upd");
+  $("#hback").onclick = () => show(st.screen === "admin" ? "profile" : st.screen === "pusat" ? "musik" : "upd");
   $("#explore-btn").onclick = () => show("explore");
   $("#xsearch").oninput = render;
 
@@ -1846,7 +1846,7 @@ async function initDashboard() {
     host.append(mk("p", "Bentuk bar navigasi di bawah layar. Liquid Glass meniru efek kaca cair iOS 26.", "dlg-d"), list);
   }
   $("#navbtn").onclick = () => show("edit");
-  $("#editbtn").onclick = () => show("edit");
+  if ($("#editbtn")) $("#editbtn").onclick = () => show("edit");
 
   (() => { const id = localStorage.getItem("nova_navstyle") || "classic"; $("#navsub").textContent = (NAVSTYLES.find((x) => x.id === id) || {}).name || "Klasik"; })();
   window.addEventListener("resize", moveNavInd);
