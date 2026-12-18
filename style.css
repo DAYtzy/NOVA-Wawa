@@ -758,3 +758,18 @@ html[data-age="lansia"] #ownlist,html[data-age="lansia"] #liblist{display:none!i
 
 /* ---- tab Musik di menu bawah: disembunyikan untuk lansia, sama seperti isi musiknya ---- */
 html[data-age="lansia"] .nav [data-s="musik"]{display:none!important}
+
+/* ---- Pusat lagu: formulir pemilik rapi, tanpa kotak bawaan browser ---- */
+.pusat-tag{font-size:.78rem;font-weight:600;color:var(--mut);margin-left:.3rem}
+.pusat-fields{display:grid;gap:.75rem;padding:.4rem 0 .3rem}
+.pf{display:grid;gap:.35rem;font-weight:600;font-size:.92rem;color:var(--card-ink)}
+.pf input{width:100%;min-height:46px;padding:.6rem .8rem;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--ink);font:inherit;font-weight:500}
+.pf-lab{font-weight:600;font-size:.92rem}
+.chips{display:flex;flex-wrap:wrap;gap:.45rem}
+.chip{min-height:40px;padding:.4rem .85rem;border-radius:999px;border:1px solid var(--bd);background:var(--bg);color:var(--ink);font:600 .85rem var(--font);cursor:pointer}
+.chip.on{background:var(--y);border-color:var(--ink)}
+.file-btn{position:relative;display:flex;align-items:center;min-height:46px;padding:.5rem .8rem;border-radius:12px;border:1px dashed var(--mut);background:var(--bg);color:var(--ink);font-weight:500;font-size:.92rem;cursor:pointer}
+.file-btn:focus-within{outline:2px solid var(--ink);outline-offset:2px}
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;opacity:0}
+.pu-submit{width:100%;min-height:50px;border-radius:14px;margin-top:.2rem}
+.pusat-empty{text-align:center;padding:1.3rem .8rem;color:var(--mut);line-height:1.6;margin:0}

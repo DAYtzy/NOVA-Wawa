@@ -1446,8 +1446,14 @@ async function initDashboard() {
     $("#pusat-empty").hidden = tracks.length > 0;
     $("#pusat-play").hidden = tracks.length === 0;
     $("#pusat-form").hidden = !pusatLib.owner;
-    const lic = $("#pu-lic");
-    if (lic.options.length === 0) (pusatLib.licenses || []).forEach((l) => { const o = document.createElement("option"); o.value = l; o.textContent = l; lic.append(o); });
+    const grp = $("#pu-lic-group"), lic = $("#pu-lic");
+    if (grp && grp.childElementCount === 0) (pusatLib.licenses || []).forEach((l, i) => {
+      const b = mk("button", l, "chip"); b.type = "button"; b.setAttribute("role", "radio");
+      if (i === 0) { lic.value = l; b.classList.add("on"); }
+      b.setAttribute("aria-checked", i === 0 ? "true" : "false");
+      b.onclick = () => { lic.value = l; [...grp.children].forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b ? "true" : "false"); }); };
+      grp.append(b);
+    });
     list.replaceChildren(...tracks.map((t, i) => {
       const row = mk("li", null, "pusat-row");
       row.tabIndex = 0; row.setAttribute("role", "button"); row.setAttribute("aria-label", "Putar " + t.title);
@@ -1468,6 +1474,7 @@ async function initDashboard() {
   }
   function loadLibInline() { return loadPusat(); }
   $("#pusat-play").onclick = () => { if (pusatLib.tracks && pusatLib.tracks.length) playList(pusatLib.tracks, 0, "lib"); };
+  $("#pu-file").onchange = () => { const f = $("#pu-file").files[0]; $("#pu-file-name").textContent = f ? f.name : "Pilih berkas lagu"; };
   $("#pu-up").onclick = async () => {
     const f = $("#pu-file").files[0], status = $("#pu-status"), btn = $("#pu-up");
     if (!f) return toast("Pilih berkas lagu dulu.");
@@ -1483,7 +1490,7 @@ async function initDashboard() {
       if (!up.public_id && !up.secure_url) throw new Error("Upload gagal, coba lagi.");
       await api("/library", { method: "POST", body: JSON.stringify({ public_id: sg.public_id, title: $("#pu-title").value.trim() || f.name.replace(/\.[^.]+$/, ""), artist: $("#pu-artist").value.trim(), license: $("#pu-lic").value, source: $("#pu-source").value.trim() }) });
       toast("Lagu ditambahkan ke pusat lagu.");
-      $("#pu-file").value = ""; $("#pu-title").value = ""; $("#pu-artist").value = ""; $("#pu-source").value = "";
+      $("#pu-file").value = ""; $("#pu-title").value = ""; $("#pu-artist").value = ""; $("#pu-source").value = ""; $("#pu-file-name").textContent = "Pilih berkas lagu";
       await loadPusat();
     } catch (e) { toast(e.message || "Gagal mengunggah."); }
     finally { status.textContent = ""; btn.disabled = false; }

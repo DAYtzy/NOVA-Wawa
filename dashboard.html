@@ -103,19 +103,24 @@
       <p id="pusat-sub" class="pusat-sub"></p>
     </div>
     <details id="pusat-form" class="pusat-form" hidden>
-      <summary>Tambah lagu bebas (pemilik)</summary>
+      <summary>Tambah lagu bebas <span class="pusat-tag">khusus pemilik</span></summary>
       <div class="pusat-fields">
-        <input id="pu-title" placeholder="Judul lagu" maxlength="120" aria-label="Judul lagu">
-        <input id="pu-artist" placeholder="Nama artis (wajib)" maxlength="120" aria-label="Nama artis">
-        <input id="pu-source" placeholder="Link sumber https://... (wajib)" aria-label="Link sumber">
-        <select id="pu-lic" aria-label="Lisensi"></select>
-        <input id="pu-file" type="file" accept="audio/*" aria-label="Berkas lagu">
-        <button id="pu-up" class="btn" type="button">Unggah lagu</button>
+        <label class="pf">Judul lagu<input id="pu-title" maxlength="120" placeholder="Contoh: Malam Tenang"></label>
+        <label class="pf">Nama artis (wajib)<input id="pu-artist" maxlength="120" placeholder="Nama artis"></label>
+        <label class="pf">Link sumber (wajib, https://)<input id="pu-source" placeholder="https://..."></label>
+        <div class="pf"><span class="pf-lab">Lisensi</span>
+          <div id="pu-lic-group" class="chips" role="radiogroup" aria-label="Lisensi"></div>
+          <input type="hidden" id="pu-lic" value="">
+        </div>
+        <div class="pf"><span class="pf-lab">Berkas lagu</span>
+          <label class="file-btn"><span id="pu-file-name">Pilih berkas lagu</span><input id="pu-file" type="file" accept="audio/*" class="sr-only"></label>
+        </div>
+        <button id="pu-up" class="btn pu-submit" type="button">Unggah lagu</button>
         <p id="pu-status" class="hint"></p>
       </div>
     </details>
     <ul id="pusat-list" class="pusat-list"></ul>
-    <p id="pusat-empty" class="hint" hidden>Belum ada lagu di pusat lagu.</p>
+    <p id="pusat-empty" class="pusat-empty" hidden>Belum ada lagu bebas.<br>Pemilik bisa menambahkannya dari formulir di atas.</p>
   </section>
   <section id="calls" hidden><ul id="calllist" class="list"></ul><p id="empty-calls" class="hint">Belum ada panggilan. Buka chat teman lalu tap ikon telepon atau video.</p></section>
   <section id="profile" hidden>
