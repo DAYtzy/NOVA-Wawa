@@ -824,3 +824,28 @@ html[data-age="lansia"] .nav [data-s="musik"]{display:none!important}
 .ed-panel{margin:.2rem 0}
 .ep-bub{border-radius:var(--pv-r,14px);border-width:var(--pv-bw,1px)}
 html[data-anim] *{animation-timing-function:var(--anim-ease,ease)!important}
+
+/* ---- Edit tampilan (gaya kanvas): pratinjau besar, kontrol, garis waktu, dan panel bawah ---- */
+html[data-screen="edit"] #mbar{display:none!important}
+.ed-tools-h{display:none;align-items:center;gap:.5rem}
+html[data-screen="edit"] .ed-tools-h{display:flex}
+#edit{padding-bottom:70px}
+.ed-stage{display:grid;gap:.5rem;padding:.3rem 0}
+.ed-artboard{position:relative;width:min(100%,300px);aspect-ratio:9/16;max-height:52dvh;margin:0 auto;border-radius:6px;overflow:hidden;background:repeating-conic-gradient(#e7e7ea 0% 25%,#c9c9cf 0% 50%) 0 0/18px 18px;box-shadow:0 6px 18px var(--shadow)}
+.ed-artboard.fit{width:100%;aspect-ratio:auto;max-height:none;height:auto;min-height:260px}
+.ed-artboard .ep{position:absolute;inset:14px;margin:0;border-radius:16px;overflow:hidden;align-content:center}
+.ed-ctl{display:flex;justify-content:space-around;align-items:center}
+.ed-ctl button{width:42px;height:42px;display:grid;place-items:center;border:0;background:none;color:var(--ink);cursor:pointer;border-radius:50%}
+.ed-ctl button:active{background:var(--y)}
+.ed-tl{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:.6rem;font-size:.82rem;color:var(--mut)}
+.ed-track{position:relative;height:6px;border-radius:6px;background:var(--bd)}
+.ed-head{position:absolute;top:-6px;left:0;width:3px;height:18px;border-radius:2px;background:var(--red)}
+.ed-track.on .ed-head{animation:edHead 1.5s linear forwards}
+@keyframes edHead{from{left:0}to{left:calc(100% - 3px)}}
+.ed-play .ep-bub{animation:edIn .6s var(--anim-ease,ease) both}
+@keyframes edIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.ed-fab{position:fixed;right:14px;bottom:90px;width:58px;height:58px;border-radius:50%;border:2px solid var(--red);background:var(--card);color:var(--red);font-size:2rem;line-height:1;box-shadow:0 8px 22px var(--shadow);z-index:19;cursor:pointer}
+.ed-cats{display:flex;gap:.2rem;overflow-x:auto;padding-bottom:.4rem;border-bottom:1px solid var(--bd)}
+.ed-cat{flex:0 0 auto;min-width:68px;display:grid;justify-items:center;gap:.15rem;padding:.4rem .3rem;border:0;border-radius:12px;background:none;color:var(--mut);font:600 .72rem var(--font);cursor:pointer}
+.ed-cat svg{width:22px;height:22px}
+.ed-cat.on{color:var(--red);background:var(--y)}

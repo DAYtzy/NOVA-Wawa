@@ -293,7 +293,7 @@ async function initDashboard() {
   function show(id) {
     const wide = matchMedia("(min-width:900px)").matches;  // komputer: daftar chat tetap terlihat di kiri saat chat dibuka di kanan
     const prevId = st.screen;
-    st.screen = id; if (id !== "room" && id !== "explore" && id !== "admin" && id !== "pusat") st.tab = id;
+    st.screen = id; document.documentElement.dataset.screen = id; if (id !== "room" && id !== "explore" && id !== "admin" && id !== "pusat") st.tab = id;
     const base = wide && id === "room" ? st.tab : id;
     SCREENS.forEach((s) => ($("#" + s).hidden = s !== id && !(wide && id === "room" && s === st.tab)));
     if (TITLES[id]) {
@@ -1894,7 +1894,7 @@ async function initDashboard() {
     ED_CATS[cat]().forEach((opt) => {
       const b = mk("button", opt.label, "ed-opt"); b.type = "button";
       if (opt.dot) b.style.setProperty("--dot", opt.dot);
-      b.onclick = () => { opt.run(); refreshEditPreview(); };
+      b.onclick = () => { edPush(); opt.run(); refreshEditPreview(); };
       grid.append(b);
     });
   }
@@ -1908,6 +1908,7 @@ async function initDashboard() {
     const rng = (label, min, max, val, onChange) => {
       const w = mk("label", null, "ed-rng"), s = mk("span", label), v = mk("b", String(val));
       const r = document.createElement("input"); r.type = "range"; r.min = String(min); r.max = String(max); r.step = "1"; r.value = String(val);
+      r.addEventListener("pointerdown", () => edPush());
       r.oninput = () => { v.textContent = r.value; onChange(Number(r.value)); };
       w.append(s, r, v); return w;
     };
@@ -1963,6 +1964,31 @@ async function initDashboard() {
     host.append(svg, chips, out);
     draw();
   }
+  const EDK = ["nova_theme", "nova_theme_acc", "nova_theme_acc2", "nova_theme_font", "nova_theme_ink", "nova_th_bg", "nova_th_anim", "nova_th_item", "nova_navstyle", "nova_ease", "nova_fs_px"];
+  let edUndo = [], edRedo = [], edTimer = 0;
+  function edSnap() { const o = {}; EDK.forEach((k) => { o[k] = localStorage.getItem(k); }); return o; }
+  function edPush() { edUndo.push(edSnap()); if (edUndo.length > 50) edUndo.shift(); edRedo = []; }
+  function edApplyAll() {
+    const g = (k) => localStorage.getItem(k);
+    applyTheme(g("nova_theme") === null ? "krem" : (g("nova_theme") || "violet"), g("nova_theme_acc") || "", g("nova_theme_acc2") || "");
+    setBg(edRead("nova_th_bg", { type: "none" }));
+    setAnim(edRead("nova_th_anim", { anim: "none", speed: 100 }));
+    setItem(edRead("nova_th_item", ITEM_DEFAULT));
+    applyNavStyle(g("nova_navstyle") || "classic");
+    const fs = g("nova_fs_px"); if (fs) document.documentElement.style.fontSize = fs + "px"; else document.documentElement.style.removeProperty("font-size");
+    const ez = g("nova_ease"); if (ez) document.documentElement.style.setProperty("--anim-ease", ez); else document.documentElement.style.removeProperty("--anim-ease");
+    refreshEditPreview();
+  }
+  function edRestore(s) { EDK.forEach((k) => { if (s[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, s[k]); }); edApplyAll(); }
+  function edUndoNow() { if (!edUndo.length) return toast("Tidak ada yang bisa dibatalkan."); edRedo.push(edSnap()); edRestore(edUndo.pop()); }
+  function edRedoNow() { if (!edRedo.length) return toast("Tidak ada yang bisa diulangi."); edUndo.push(edSnap()); edRestore(edRedo.pop()); }
+  function edPlay() {
+    const pv = $("#ed-preview"), tl = $("#ed-time"), track = document.querySelector("#edit .ed-track");
+    pv.classList.remove("ed-play"); void pv.offsetWidth; pv.classList.add("ed-play");
+    track.classList.remove("on"); void track.offsetWidth; track.classList.add("on");
+    clearInterval(edTimer); let t = 0; tl.textContent = "00:00:00";
+    edTimer = setInterval(() => { t += 0.1; tl.textContent = "00:00:" + String(Math.min(Math.floor(t), 59)).padStart(2, "0"); if (t >= 1.5) clearInterval(edTimer); }, 100);
+  }
   function edBuild() {
     if ($("#ed-grid").dataset.built) return;
     $("#ed-grid").dataset.built = "1";
@@ -1972,6 +1998,13 @@ async function initDashboard() {
     $("#ed-r-size").onclick = () => edPanel("size");
     $("#ed-r-curve").onclick = () => edPanel("curve");
     $("#ed-r-close").onclick = () => edOpen(false);
+    $("#ed-undo").onclick = edUndoNow;
+    $("#ed-redo").onclick = edRedoNow;
+    $("#ed-last").onclick = edRedoNow;
+    $("#ed-first").onclick = () => { edPush(); EDK.forEach((k) => localStorage.removeItem(k)); edApplyAll(); };
+    $("#ed-play").onclick = edPlay;
+    $("#ed-dup").onclick = () => { localStorage.setItem("nova_ed_copy", JSON.stringify(edSnap())); toast("Pengaturan disalin."); };
+    $("#ed-fit").onclick = () => $("#ed-artboard").classList.toggle("fit");
     document.querySelectorAll("#ed-sheet .ed-cat").forEach((b) => { b.onclick = () => edShowCat(b.dataset.cat); });
     $("#ed-save").onclick = async () => {
       const bg = edRead("nova_th_bg", { type: "none" }), anim = edRead("nova_th_anim", { anim: "none", speed: 100 }), item = edRead("nova_th_item", ITEM_DEFAULT);

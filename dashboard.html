@@ -23,6 +23,15 @@
 <symbol id="i-ed-save" viewBox="0 0 24 24"><path d="M5 3h12l2 2v16H5z"/><path d="M8 3v5h8V3M8 21v-7h8v7"/></symbol>
 <symbol id="i-ed-curve" viewBox="0 0 24 24"><path d="M3 20C9 20 9 4 21 4"/><circle cx="9" cy="14" r="2"/><circle cx="15" cy="10" r="2"/></symbol>
 <symbol id="i-ed-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-ed-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+<symbol id="i-ed-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></symbol>
+<symbol id="i-ed-first" viewBox="0 0 24 24"><path d="M5 4v16"/><path d="M19 12H9"/><path d="M13 8l-4 4 4 4"/></symbol>
+<symbol id="i-ed-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+<symbol id="i-ed-last" viewBox="0 0 24 24"><path d="M19 4v16"/><path d="M5 12h10"/><path d="M11 8l4 4-4 4"/></symbol>
+<symbol id="i-ed-dup" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/></symbol>
+<symbol id="i-ed-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+<symbol id="i-ed-nav" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></symbol>
+<symbol id="i-ed-spark" viewBox="0 0 24 24"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></symbol>
 <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
 <symbol id="i-userplus" viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M2 21c0-4 3.6-7 8-7M19 8v6M16 11h6"/></symbol>
 <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c3 0 5 2 5 5"/></symbol>
@@ -60,6 +69,7 @@
 <header class="top" id="top">
   <button id="hback" class="hb" aria-label="Kembali" hidden><svg class="ic"><use href="#i-back"/></svg></button>
   <h1 id="htitle">NOVA WAWA</h1>
+  <div id="edtools" class="ed-tools-h"><button id="ed-size" class="ed-ico" type="button" aria-label="Atur ukuran" title="Atur ukuran"><svg class="ic"><use href="#i-ed-ruler"/></svg></button><button id="ed-save" class="ed-ico ed-save" type="button" aria-label="Simpan hasil editan" title="Simpan"><svg class="ic"><use href="#i-ed-save"/></svg></button></div>
   <time id="clock" class="clock"><svg class="ic"><use href="#i-clock"/></svg><span></span></time>
   <button id="hnew" class="hb r" aria-label="Buat saluran" title="Buat saluran" hidden><svg class="ic"><use href="#i-chnew"/></svg></button>
 </header>
@@ -103,28 +113,35 @@
     <button id="libbtn" class="card2 setr"><span class="lead-emo" aria-hidden="true">📚</span><span><b>Pusat lagu</b><small>Semua lagu bebas, siap diputar</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
   </section>
   <section id="edit" hidden>
-    <div class="ed-top">
-      <span class="ed-title">Pratinjau</span>
-      <div class="ed-tools">
-        <button id="ed-size" class="ed-ico" type="button" aria-label="Atur ukuran" title="Atur ukuran"><svg class="ic"><use href="#i-ed-ruler"/></svg></button>
-        <button id="ed-save" class="ed-ico ed-save" type="button" aria-label="Simpan hasil editan" title="Simpan"><svg class="ic"><use href="#i-ed-save"/></svg></button>
+    <div class="ed-stage">
+      <div class="ed-artboard" id="ed-artboard">
+        <div class="ep" id="ed-preview" aria-label="Pratinjau tampilan">
+          <div class="ep-row"><span class="ep-av">I</span><span class="ep-txt"><b>Teman</b><small>Ayo ngobrol!</small></span></div>
+          <div class="ep-bub">Halo, apa kabar?</div>
+          <div class="ep-bub me">Baik, kamu gimana?</div>
+          <div class="ep-nav"><span>Chat</span><span>Pembaruan</span><span>Panggilan</span><span>Profil</span></div>
+        </div>
       </div>
-    </div>
-    <div class="ep" id="ed-preview" aria-label="Pratinjau tampilan">
-      <div class="ep-row"><span class="ep-av">I</span><span class="ep-txt"><b>Teman</b><small>Ayo ngobrol!</small></span></div>
-      <div class="ep-bub">Halo, apa kabar?</div>
-      <div class="ep-bub me">Baik, kamu gimana?</div>
-      <div class="ep-nav"><span>Chat</span><span>Pembaruan</span><span>Panggilan</span><span>Profil</span></div>
+      <div class="ed-ctl">
+        <button id="ed-undo" type="button" aria-label="Batalkan" title="Batalkan"><svg class="ic"><use href="#i-ed-undo"/></svg></button>
+        <button id="ed-redo" type="button" aria-label="Ulangi" title="Ulangi"><svg class="ic"><use href="#i-ed-redo"/></svg></button>
+        <button id="ed-first" type="button" aria-label="Kembali ke awal" title="Kembali ke awal"><svg class="ic"><use href="#i-ed-first"/></svg></button>
+        <button id="ed-play" type="button" aria-label="Putar pratinjau" title="Putar"><svg class="ic"><use href="#i-ed-play"/></svg></button>
+        <button id="ed-last" type="button" aria-label="Maju" title="Maju"><svg class="ic"><use href="#i-ed-last"/></svg></button>
+        <button id="ed-dup" type="button" aria-label="Salin pengaturan" title="Salin pengaturan"><svg class="ic"><use href="#i-ed-dup"/></svg></button>
+        <button id="ed-fit" type="button" aria-label="Sesuaikan layar" title="Sesuaikan layar"><svg class="ic"><use href="#i-ed-fit"/></svg></button>
+      </div>
+      <div class="ed-tl"><span id="ed-time">00:00:00</span><div class="ed-track"><i class="ed-head"></i></div></div>
     </div>
     <button id="ed-plus" class="ed-fab" type="button" aria-label="Pilih yang mau diedit" title="Pilih yang mau diedit">+</button>
     <div id="ed-sheet" class="ed-sheet" hidden>
       <div class="ed-main">
         <div class="ed-cats" role="tablist" aria-label="Kategori edit">
-          <button class="ed-cat on" data-cat="tema" type="button">Tema</button>
-          <button class="ed-cat" data-cat="chat" type="button">Chat</button>
-          <button class="ed-cat" data-cat="navigasi" type="button">Navigasi</button>
-          <button class="ed-cat" data-cat="animasi" type="button">Animasi</button>
-          <button class="ed-cat" data-cat="latar" type="button">Latar</button>
+          <button class="ed-cat on" data-cat="tema" type="button"><svg class="ic"><use href="#i-globe"/></svg><span>Tema</span></button>
+          <button class="ed-cat" data-cat="chat" type="button"><svg class="ic"><use href="#i-chat"/></svg><span>Chat</span></button>
+          <button class="ed-cat" data-cat="navigasi" type="button"><svg class="ic"><use href="#i-ed-nav"/></svg><span>Navigasi</span></button>
+          <button class="ed-cat" data-cat="animasi" type="button"><svg class="ic"><use href="#i-ed-spark"/></svg><span>Animasi</span></button>
+          <button class="ed-cat" data-cat="latar" type="button"><svg class="ic"><use href="#i-camera"/></svg><span>Latar</span></button>
         </div>
         <div id="ed-grid" class="ed-grid"></div>
         <div id="ed-adv" class="ed-adv">
