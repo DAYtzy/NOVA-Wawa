@@ -97,6 +97,17 @@
     <div id="ownlist" class="mlist"></div>
     <button id="libbtn" class="card2 setr"><span class="lead-emo" aria-hidden="true">📚</span><span><b>Pusat lagu</b><small>Semua lagu bebas, siap diputar</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
   </section>
+  <section id="edit" hidden>
+    <div class="ep" aria-label="Contoh tampilan">
+      <div class="ep-row"><span class="ep-av">I</span><span class="ep-txt"><b>Teman</b><small>Ayo ngobrol!</small></span></div>
+      <div class="ep-bub">Halo, apa kabar?</div>
+      <div class="ep-bub me">Baik, kamu gimana?</div>
+      <div class="ep-nav"><span>Chat</span><span>Pembaruan</span><span>Panggilan</span><span>Profil</span></div>
+    </div>
+    <details class="edit-sec" open><summary>Tema</summary><div id="edit-theme"></div></details>
+    <details class="edit-sec" open><summary>Latar &amp; animasi</summary><div id="edit-bg"></div></details>
+    <details class="edit-sec" open><summary>Gaya navigasi</summary><div id="edit-nav"></div></details>
+  </section>
   <section id="pusat" hidden>
     <div class="pusat-head">
       <button id="pusat-play" class="btn pusat-play" type="button">▶ Putar semua</button>
@@ -143,9 +154,10 @@
     <button id="swseen" class="swb" role="switch" aria-checked="true" aria-label="Terakhir dilihat" hidden></button>
     <button id="admbtn" class="card2 setr" hidden><svg class="ic lead"><use href="#i-lock"/></svg><span><b id="admtitle">Panel Owner</b><small id="admsub">Kelola pengguna, banner, laporan, dan pengumuman</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <p class="lab">TAMPILAN</p>
-    <button id="thmbtn" class="card2 setr"><svg class="ic lead"><use href="#i-globe"/></svg><span><b>Tema tampilan</b><small id="thmsub">Kuning Klasik</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
-    <button id="bgbtn" class="card2 setr"><svg class="ic lead"><use href="#i-camera"/></svg><span><b>Latar &amp; animasi</b><small id="bgsub">Tanpa latar · Tanpa animasi</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
-    <button id="navbtn" class="card2 setr"><svg class="ic lead"><use href="#i-phone"/></svg><span><b>Gaya navigasi</b><small id="navsub">Klasik</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
+    <button id="editbtn" class="card2 setr"><svg class="ic lead"><use href="#i-globe"/></svg><span><b>Edit tampilan</b><small>Tema, latar, animasi, dan navigasi</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
+    <button id="thmbtn" class="card2 setr" hidden><svg class="ic lead"><use href="#i-globe"/></svg><span><b>Tema tampilan</b><small id="thmsub">Kuning Klasik</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
+    <button id="bgbtn" class="card2 setr" hidden><svg class="ic lead"><use href="#i-camera"/></svg><span><b>Latar &amp; animasi</b><small id="bgsub">Tanpa latar · Tanpa animasi</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
+    <button id="navbtn" class="card2 setr" hidden><svg class="ic lead"><use href="#i-phone"/></svg><span><b>Gaya navigasi</b><small id="navsub">Klasik</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <p class="lab">AKUN</p>
     <button id="pphoto" class="card2 setr"><svg class="ic lead"><use href="#i-camera"/></svg><span><b>Ganti foto profil</b></span><svg class="ic"><use href="#i-chev"/></svg></button>
     <button id="pdel" class="card2 setr"><svg class="ic lead"><use href="#i-trash"/></svg><span><b>Hapus foto profil</b></span><svg class="ic"><use href="#i-chev"/></svg></button>

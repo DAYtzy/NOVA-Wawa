@@ -287,22 +287,22 @@ async function initDashboard() {
   });
   const pick = (max, q, lim) => new Promise((res) => { const f = $("#pick"); f.value = ""; f.onchange = () => f.files[0] && resize(f.files[0], max, q, lim).then(res); f.click(); });
 
-  const SCREENS = ["home", "upd", "calls", "profile", "room", "explore", "admin", "pusat", "musik"];
-  const loaders = { upd: () => { loadStories(); loadRooms(); }, calls: loadCalls, explore: loadRooms, pusat: () => loadPusat(), musik: () => drawOwnInline(), profile: () => refreshPush(), admin: () => { $("#abanner").value = me.announce || ""; loadAdmin(); } };
-  const TITLES = { home: "NOVA WAWA", upd: "Pembaruan", calls: "Panggilan", profile: "Profil", explore: "Cari Saluran", admin: "Panel Owner", pusat: "Pusat lagu", musik: "Musik" };
+  const SCREENS = ["home", "upd", "calls", "profile", "room", "explore", "admin", "pusat", "musik", "edit"];
+  const loaders = { upd: () => { loadStories(); loadRooms(); }, calls: loadCalls, explore: loadRooms, pusat: () => loadPusat(), musik: () => drawOwnInline(), edit: () => { renderNavInline(); openThemePicker($("#edit-theme")); openBgEditor($("#edit-bg")); }, profile: () => refreshPush(), admin: () => { $("#abanner").value = me.announce || ""; loadAdmin(); } };
+  const TITLES = { home: "NOVA WAWA", upd: "Pembaruan", calls: "Panggilan", profile: "Profil", explore: "Cari Saluran", admin: "Panel Owner", pusat: "Pusat lagu", musik: "Musik", edit: "Edit tampilan" };
   function show(id) {
     const wide = matchMedia("(min-width:900px)").matches;  // komputer: daftar chat tetap terlihat di kiri saat chat dibuka di kanan
     const prevId = st.screen;
-    st.screen = id; if (id !== "room" && id !== "explore" && id !== "admin" && id !== "pusat") st.tab = id;
+    st.screen = id; if (id !== "room" && id !== "explore" && id !== "admin" && id !== "pusat" && id !== "edit") st.tab = id;
     const base = wide && id === "room" ? st.tab : id;
     SCREENS.forEach((s) => ($("#" + s).hidden = s !== id && !(wide && id === "room" && s === st.tab)));
     if (TITLES[id]) {
       $("#htitle").textContent = TITLES[id]; $("#top").classList.toggle("c", id !== "home");
-      $("#clock").hidden = id !== "home"; $("#hback").hidden = !["explore", "admin", "pusat"].includes(id); $("#hnew").hidden = id !== "upd";
+      $("#clock").hidden = id !== "home"; $("#hback").hidden = !["explore", "admin", "pusat", "edit"].includes(id); $("#hnew").hidden = id !== "upd";
     }
     $("#fab").hidden = !["home", "upd"].includes(base); $("#fabt").hidden = base !== "upd";
-    $(".nav").hidden = (id === "room" && !wide) || id === "explore" || id === "pusat";
-    document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("on", b.dataset.s === (base === "explore" ? "upd" : base === "admin" ? "profile" : base === "pusat" ? "musik" : base)));
+    $(".nav").hidden = (id === "room" && !wide) || id === "explore" || id === "pusat" || id === "edit";
+    document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("on", b.dataset.s === (base === "explore" ? "upd" : base === "admin" ? "profile" : base === "pusat" ? "musik" : base === "edit" ? "profile" : base)));
     moveNavInd();
     if (prevId !== id) { const el = $("#" + id); el.classList.remove("pagein"); void el.offsetWidth; el.classList.add("pagein"); }
     if (loaders[id]) loaders[id]();
@@ -820,7 +820,7 @@ async function initDashboard() {
   }[st.tab] || (() => {}))();
   $("#fabt").onclick = () => storyText();
   $("#hnew").onclick = () => newChannel();
-  $("#hback").onclick = () => show(st.screen === "admin" ? "profile" : st.screen === "pusat" ? "musik" : "upd");
+  $("#hback").onclick = () => show(st.screen === "admin" || st.screen === "edit" ? "profile" : st.screen === "pusat" ? "musik" : "upd");
   $("#explore-btn").onclick = () => show("explore");
   $("#xsearch").oninput = render;
 
@@ -1834,19 +1834,26 @@ async function initDashboard() {
     $("#navsub").textContent = (NAVSTYLES.find((x) => x.id === id) || {}).name || "Klasik";
     requestAnimationFrame(moveNavInd);
   }
-  async function openNavPicker() {
+  function renderNavInline() {
+    const host = $("#edit-nav"); if (!host || host.childElementCount) return;
     const cur = localStorage.getItem("nova_navstyle") || "classic";
-    const r = await dialog({ title: "Gaya navigasi", desc: "Bentuk bar navigasi di bawah layar. Liquid Glass meniru efek kaca cair iOS 26 - bubble aktifnya meleyot pindah saat ganti tab.", ok: null,
-      actions: NAVSTYLES.map((n) => ({ key: n.id, label: n.name + (cur === n.id ? " (aktif)" : "") })) });
-    if (!r) return;
-    applyNavStyle(r.action);
+    const list = mk("div", null, "nav-pick");
+    NAVSTYLES.forEach((n) => {
+      const b = mk("button", n.name, "nav-opt" + (cur === n.id ? " on" : "")); b.type = "button";
+      b.onclick = () => { applyNavStyle(n.id); [...list.children].forEach((x) => x.classList.toggle("on", x === b)); };
+      list.append(b);
+    });
+    host.append(mk("p", "Bentuk bar navigasi di bawah layar. Liquid Glass meniru efek kaca cair iOS 26.", "dlg-d"), list);
   }
-  $("#navbtn").onclick = openNavPicker;
+  $("#navbtn").onclick = () => show("edit");
+  $("#editbtn").onclick = () => show("edit");
+
   (() => { const id = localStorage.getItem("nova_navstyle") || "classic"; $("#navsub").textContent = (NAVSTYLES.find((x) => x.id === id) || {}).name || "Klasik"; })();
   window.addEventListener("resize", moveNavInd);
-  function openThemePicker() {
+  function openThemePicker(host) {
+    if (host && host.childElementCount) return;
     const _th = localStorage.getItem("nova_theme"); const cur = _th === null ? "krem" : (_th || "violet");
-    const back = mk("div", null, "dlg-back"), box = mk("div", null, "dlg");
+    const back = mk("div", null, "dlg-back"), box = mk("div", null, "dlg"); if (host) back.classList.add("inline");
     box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", "thm-t");
     const h = mk("h2", "Pilih tema"); h.id = "thm-t"; box.append(h);
     box.append(mk("p", "Ubah tampilan NOVA WAWA sesuai selera. Tersimpan di perangkat ini.", "dlg-d"));
@@ -1908,8 +1915,8 @@ async function initDashboard() {
 
     const row = mk("div", null, "dlg-b"), ok = mk("button", "Selesai", "btn"); ok.type = "button";
     row.append(ok); box.append(row);
-    back.append(box); document.body.append(back);
-    const done = () => { document.removeEventListener("keydown", onKey, true); back.remove(); };
+    back.append(box); (host || document.body).append(back);
+    const done = () => { document.removeEventListener("keydown", onKey, true); if (!host) back.remove(); };
     const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); done(); } };
     document.addEventListener("keydown", onKey, true);
     ok.onclick = done;
@@ -1978,10 +1985,11 @@ async function initDashboard() {
       v.src = URL.createObjectURL(file);
     });
   }
-  function openBgEditor() {
+  function openBgEditor(host) {
+    if (host && host.childElementCount) return;
     const start = { bg: readLS("nova_th_bg", { type: "none" }), anim: readLS("nova_th_anim", { anim: "none", speed: 100 }), item: readLS("nova_th_item", ITEM_DEFAULT) };
     let bg = { ...start.bg }, anim = { ...start.anim }, item = { ...ITEM_DEFAULT, ...start.item }, busy = false;
-    const back = mk("div", null, "dlg-back"), box = mk("div", null, "dlg");
+    const back = mk("div", null, "dlg-back"), box = mk("div", null, "dlg"); if (host) back.classList.add("inline");
     box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
     const bgBtn = (label, fn) => { const b = mk("button", label, "btn ghost"); b.type = "button"; b.onclick = fn; return b; };
     const fImg = document.createElement("input"), fVid = document.createElement("input");
@@ -2033,7 +2041,7 @@ async function initDashboard() {
       mk("p", "Baris chat", "dlg-l"), cCard.wrap, cRad.wrap, cBw.wrap, cBdc.wrap, cSh.wrap,
       acts);
     back.append(box);
-    document.body.append(back);
+    (host || document.body).append(back);
     function refresh() {
       [bImg, bVid, bSave].forEach((b) => { b.disabled = busy; });
       status.textContent = busy ? "Mengunggah..." : bg.type === "video" ? "Latar video dipakai" : bg.type === "image" ? "Latar foto dipakai" : "Tanpa latar";
@@ -2047,7 +2055,7 @@ async function initDashboard() {
       if (busy) return;
       discardDraft();
       setBg(start.bg); setAnim(start.anim); setItem(start.item);
-      back.remove();
+      if (!host) back.remove();
     }
     async function pickFile(file, kind) {
       if (file.size > TH_LIMIT[kind]) return toast(kind === "video" ? "Video maksimal 10 MB." : "Foto maksimal 5 MB.");
@@ -2086,15 +2094,15 @@ async function initDashboard() {
         setBg(savedTheme.bg); setAnim(savedTheme.anim); setItem(savedTheme.item || {});
         updateBgSub();
         toast("Tampilan tersimpan.");
-        back.remove();
+        if (!host) back.remove();
       } catch (e) { toast(e.message || "Gagal menyimpan."); }
       finally { busy = false; refresh(); }
     };
     refresh();
   }
-  $("#bgbtn").onclick = openBgEditor;
+  $("#bgbtn").onclick = () => show("edit");
   loadAccountTheme();  // dipanggil di sini: semua variabel tema sudah terdeklarasi
-  $("#thmbtn").onclick = openThemePicker;
+  $("#thmbtn").onclick = () => show("edit");
   (() => { const _st = localStorage.getItem("nova_theme"); const id = _st === null ? "krem" : (_st || "violet"); $("#thmsub").textContent = id === "custom" ? "Custom" : (THEMES.find((x) => x.id === id) || {}).name || "Klasik"; })();
   $("#verifybtn").onclick = async () => { try { await api("/email/resend", { method: "POST" }); toast("Tautan verifikasi dikirim. Cek kotak masuk dan folder spam."); } catch (e) { toast(e.message); } };
   $("#delbtn").onclick = async () => {
