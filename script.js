@@ -288,7 +288,7 @@ async function initDashboard() {
   const pick = (max, q, lim) => new Promise((res) => { const f = $("#pick"); f.value = ""; f.onchange = () => f.files[0] && resize(f.files[0], max, q, lim).then(res); f.click(); });
 
   const SCREENS = ["home", "upd", "calls", "profile", "room", "explore", "admin", "pusat", "musik", "edit"];
-  const loaders = { upd: () => { loadStories(); loadRooms(); }, calls: loadCalls, explore: loadRooms, pusat: () => loadPusat(), musik: () => drawOwnInline(), edit: () => { renderNavInline(); openThemePicker($("#edit-theme")); openBgEditor($("#edit-bg")); }, profile: () => refreshPush(), admin: () => { $("#abanner").value = me.announce || ""; loadAdmin(); } };
+  const loaders = { upd: () => { loadStories(); loadRooms(); }, calls: loadCalls, explore: loadRooms, pusat: () => loadPusat(), musik: () => drawOwnInline(), edit: () => edBuild(), profile: () => refreshPush(), admin: () => { $("#abanner").value = me.announce || ""; loadAdmin(); } };
   const TITLES = { home: "NOVA WAWA", upd: "Pembaruan", calls: "Panggilan", profile: "Profil", explore: "Cari Saluran", admin: "Panel Owner", pusat: "Pusat lagu", musik: "Musik", edit: "Edit tampilan" };
   function show(id) {
     const wide = matchMedia("(min-width:900px)").matches;  // komputer: daftar chat tetap terlihat di kiri saat chat dibuka di kanan
@@ -1844,6 +1844,145 @@ async function initDashboard() {
       list.append(b);
     });
     host.append(mk("p", "Bentuk bar navigasi di bawah layar. Liquid Glass meniru efek kaca cair iOS 26.", "dlg-d"), list);
+  }
+  // ---- Edit tampilan (gaya editor): pratinjau, panel kategori, Ukuran, dan Kurva ----
+  const edRead = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  let edCat = "tema";
+  const ED_CATS = {
+    tema: () => THEMES.map((t) => ({ label: t.name, dot: t.c1, run: () => applyTheme(t.id, "", "") })),
+    chat: () => [
+      { label: "Default", run: () => setItem(ITEM_DEFAULT) },
+      { label: "Lembut", run: () => setItem({ bg: "", r: 16, bw: 1, bdc: "", sh: 12 }) },
+      { label: "Tegas", run: () => setItem({ bg: "", r: 4, bw: 2, bdc: "#2f3437", sh: 0 }) },
+      { label: "Bulat", run: () => setItem({ bg: "", r: 28, bw: 0, bdc: "", sh: 20 }) },
+      { label: "Datar", run: () => setItem({ bg: "", r: 8, bw: 0, bdc: "", sh: 0 }) },
+    ],
+    navigasi: () => NAVSTYLES.map((n) => ({ label: n.name, run: () => applyNavStyle(n.id) })),
+    animasi: () => [
+      { label: "Tanpa animasi", run: () => setAnim({ anim: "none", speed: 100 }) },
+      { label: "Fade", run: () => setAnim({ anim: "fade", speed: 100 }) },
+      { label: "Pop", run: () => setAnim({ anim: "pop", speed: 100 }) },
+      { label: "Slide", run: () => setAnim({ anim: "slide", speed: 100 }) },
+      { label: "Float", run: () => setAnim({ anim: "float", speed: 100 }) },
+    ],
+    latar: () => [
+      { label: "Tanpa latar", run: () => setBg({ type: "none", opacity: 100, blur: 0 }) },
+      { label: "Foto / video", run: () => { $("#edit-bg").hidden = false; } },
+    ],
+  };
+  function refreshEditPreview() {
+    const pv = $("#ed-preview"); if (!pv) return;
+    const it = edRead("nova_th_item", ITEM_DEFAULT) || {};
+    pv.style.setProperty("--pv-r", (it.r == null ? 14 : it.r) + "px");
+    pv.style.setProperty("--pv-bw", (it.bw == null ? 1 : it.bw) + "px");
+  }
+  function edPanel(name) {
+    $("#ed-size-p").hidden = name !== "size";
+    $("#ed-curve-p").hidden = name !== "curve";
+    $("#ed-grid").hidden = !!name;
+    $("#ed-adv").hidden = !!name;
+    if (name === "size") edBuildSize();
+    if (name === "curve") edBuildCurve();
+  }
+  function edShowCat(cat) {
+    edCat = cat; edPanel(null);
+    document.querySelectorAll("#ed-sheet .ed-cat").forEach((b) => b.classList.toggle("on", b.dataset.cat === cat));
+    $("#edit-theme").hidden = cat !== "tema";
+    $("#edit-bg").hidden = true;
+    $("#edit-nav").hidden = true;
+    const grid = $("#ed-grid"); grid.replaceChildren();
+    ED_CATS[cat]().forEach((opt) => {
+      const b = mk("button", opt.label, "ed-opt"); b.type = "button";
+      if (opt.dot) b.style.setProperty("--dot", opt.dot);
+      b.onclick = () => { opt.run(); refreshEditPreview(); };
+      grid.append(b);
+    });
+  }
+  function edOpen(open) {
+    $("#ed-sheet").hidden = !open;
+    $("#ed-plus").hidden = !!open;
+    if (open) edShowCat(edCat);
+  }
+  function edBuildSize() {
+    const host = $("#ed-size-p"); if (host.childElementCount) return;
+    const rng = (label, min, max, val, onChange) => {
+      const w = mk("label", null, "ed-rng"), s = mk("span", label), v = mk("b", String(val));
+      const r = document.createElement("input"); r.type = "range"; r.min = String(min); r.max = String(max); r.step = "1"; r.value = String(val);
+      r.oninput = () => { v.textContent = r.value; onChange(Number(r.value)); };
+      w.append(s, r, v); return w;
+    };
+    const fs = Number(localStorage.getItem("nova_fs_px")) || 17;
+    const cur = edRead("nova_th_item", ITEM_DEFAULT) || {};
+    host.append(
+      rng("Ukuran teks (px)", 15, 20, fs, (v) => { localStorage.setItem("nova_fs_px", String(v)); document.documentElement.style.fontSize = v + "px"; }),
+      rng("Sudut kartu chat", 0, 28, cur.r == null ? 14 : cur.r, (v) => { setItem({ ...edRead("nova_th_item", ITEM_DEFAULT), r: v }); refreshEditPreview(); })
+    );
+  }
+  function edCurveNow() {
+    const m = /cubic-bezier\(([^)]+)\)/.exec(localStorage.getItem("nova_ease") || "");
+    const v = m ? m[1].split(",").map((s) => parseFloat(s)) : [0.25, 0.1, 0.25, 1];
+    return v.length === 4 && v.every((n) => !isNaN(n)) ? v : [0.25, 0.1, 0.25, 1];
+  }
+  function edBuildCurve() {
+    const host = $("#ed-curve-p"); if (host.childElementCount) return;
+    const NS = "http://www.w3.org/2000/svg";
+    const el = (t, a) => { const e = document.createElementNS(NS, t); Object.entries(a).forEach(([k, v]) => e.setAttribute(k, String(v))); return e; };
+    const svg = el("svg", { viewBox: "0 -110 200 380", class: "ed-curve-svg" });
+    const l1 = el("line", { class: "ed-cline" }), l2 = el("line", { class: "ed-cline" });
+    const path = el("path", { class: "ed-cpath" });
+    const h1 = el("circle", { r: 9, class: "ed-handle" }), h2 = el("circle", { r: 9, class: "ed-handle" });
+    svg.append(el("rect", { x: 10, y: 10, width: 180, height: 180, class: "ed-frame" }), l1, l2, path, h1, h2);
+    const out = mk("p", "", "hint");
+    let [x1, y1, x2, y2] = edCurveNow();
+    const X = (x) => 10 + 180 * x, Y = (y) => 190 - 180 * y;
+    const draw = () => {
+      h1.setAttribute("cx", X(x1)); h1.setAttribute("cy", Y(y1)); h2.setAttribute("cx", X(x2)); h2.setAttribute("cy", Y(y2));
+      l1.setAttribute("x1", 10); l1.setAttribute("y1", 190); l1.setAttribute("x2", X(x1)); l1.setAttribute("y2", Y(y1));
+      l2.setAttribute("x1", 190); l2.setAttribute("y1", 10); l2.setAttribute("x2", X(x2)); l2.setAttribute("y2", Y(y2));
+      path.setAttribute("d", "M10 190 C" + X(x1) + " " + Y(y1) + " " + X(x2) + " " + Y(y2) + " 190 10");
+      const css = "cubic-bezier(" + [x1, y1, x2, y2].map((n) => n.toFixed(2)).join(", ") + ")";
+      document.documentElement.style.setProperty("--anim-ease", css);
+      localStorage.setItem("nova_ease", css);
+      out.textContent = css;
+    };
+    let drag = 0;
+    const pt = (e) => {
+      const r = svg.getBoundingClientRect();
+      const xv = (e.clientX - r.left) * 200 / r.width, yv = -110 + (e.clientY - r.top) * 380 / r.height;
+      return [Math.min(1, Math.max(0, (xv - 10) / 180)), Math.min(1.6, Math.max(-0.4, (190 - yv) / 180))];
+    };
+    h1.addEventListener("pointerdown", (e) => { drag = 1; svg.setPointerCapture(e.pointerId); });
+    h2.addEventListener("pointerdown", (e) => { drag = 2; svg.setPointerCapture(e.pointerId); });
+    svg.addEventListener("pointermove", (e) => { if (!drag) return; const [x, y] = pt(e); if (drag === 1) { x1 = x; y1 = y; } else { x2 = x; y2 = y; } draw(); });
+    const stop = () => { drag = 0; };
+    svg.addEventListener("pointerup", stop); svg.addEventListener("pointercancel", stop);
+    svg.style.touchAction = "none";
+    const presets = [["Linear", [0, 0, 1, 1]], ["Lembut", [0.25, 0.1, 0.25, 1]], ["Masuk", [0.42, 0, 1, 1]], ["Keluar", [0, 0, 0.58, 1]], ["Pantul", [0.34, 1.56, 0.64, 1]]];
+    const chips = mk("div", null, "chips");
+    presets.forEach(([n, v]) => { const b = mk("button", n, "chip"); b.type = "button"; b.onclick = () => { [x1, y1, x2, y2] = v; draw(); }; chips.append(b); });
+    host.append(svg, chips, out);
+    draw();
+  }
+  function edBuild() {
+    if ($("#ed-grid").dataset.built) return;
+    $("#ed-grid").dataset.built = "1";
+    openThemePicker($("#edit-theme")); openBgEditor($("#edit-bg")); renderNavInline();
+    $("#ed-plus").onclick = () => edOpen(true);
+    $("#ed-size").onclick = () => { edOpen(true); edPanel("size"); };
+    $("#ed-r-size").onclick = () => edPanel("size");
+    $("#ed-r-curve").onclick = () => edPanel("curve");
+    $("#ed-r-close").onclick = () => edOpen(false);
+    document.querySelectorAll("#ed-sheet .ed-cat").forEach((b) => { b.onclick = () => edShowCat(b.dataset.cat); });
+    $("#ed-save").onclick = async () => {
+      const bg = edRead("nova_th_bg", { type: "none" }), anim = edRead("nova_th_anim", { anim: "none", speed: 100 }), item = edRead("nova_th_item", ITEM_DEFAULT);
+      try {
+        const res = await api("/theme", { method: "POST", body: JSON.stringify(themeSnapshot(bg, anim, item)) });
+        savedTheme = (res && res.theme) || savedTheme;
+        toast("Tampilan tersimpan.");
+      } catch (e) { toast(e.message || "Gagal menyimpan."); }
+    };
+    edOpen(false);
+    refreshEditPreview();
   }
   $("#navbtn").onclick = () => show("edit");
   if ($("#editbtn")) $("#editbtn").onclick = () => show("edit");

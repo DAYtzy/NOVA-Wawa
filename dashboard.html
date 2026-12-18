@@ -19,6 +19,10 @@
 <symbol id="i-video" viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l6-3v10l-6-3"/></symbol>
 <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></symbol>
 <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+<symbol id="i-ed-ruler" viewBox="0 0 24 24"><path d="M3 17 17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></symbol>
+<symbol id="i-ed-save" viewBox="0 0 24 24"><path d="M5 3h12l2 2v16H5z"/><path d="M8 3v5h8V3M8 21v-7h8v7"/></symbol>
+<symbol id="i-ed-curve" viewBox="0 0 24 24"><path d="M3 20C9 20 9 4 21 4"/><circle cx="9" cy="14" r="2"/><circle cx="15" cy="10" r="2"/></symbol>
+<symbol id="i-ed-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
 <symbol id="i-userplus" viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M2 21c0-4 3.6-7 8-7M19 8v6M16 11h6"/></symbol>
 <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c3 0 5 2 5 5"/></symbol>
@@ -99,15 +103,44 @@
     <button id="libbtn" class="card2 setr"><span class="lead-emo" aria-hidden="true">📚</span><span><b>Pusat lagu</b><small>Semua lagu bebas, siap diputar</small></span><svg class="ic"><use href="#i-chev"/></svg></button>
   </section>
   <section id="edit" hidden>
-    <div class="ep" aria-label="Contoh tampilan">
+    <div class="ed-top">
+      <span class="ed-title">Pratinjau</span>
+      <div class="ed-tools">
+        <button id="ed-size" class="ed-ico" type="button" aria-label="Atur ukuran" title="Atur ukuran"><svg class="ic"><use href="#i-ed-ruler"/></svg></button>
+        <button id="ed-save" class="ed-ico ed-save" type="button" aria-label="Simpan hasil editan" title="Simpan"><svg class="ic"><use href="#i-ed-save"/></svg></button>
+      </div>
+    </div>
+    <div class="ep" id="ed-preview" aria-label="Pratinjau tampilan">
       <div class="ep-row"><span class="ep-av">I</span><span class="ep-txt"><b>Teman</b><small>Ayo ngobrol!</small></span></div>
       <div class="ep-bub">Halo, apa kabar?</div>
       <div class="ep-bub me">Baik, kamu gimana?</div>
       <div class="ep-nav"><span>Chat</span><span>Pembaruan</span><span>Panggilan</span><span>Profil</span></div>
     </div>
-    <details class="edit-sec" open><summary>Tema</summary><div id="edit-theme"></div></details>
-    <details class="edit-sec" open><summary>Latar &amp; animasi</summary><div id="edit-bg"></div></details>
-    <details class="edit-sec" open><summary>Gaya navigasi</summary><div id="edit-nav"></div></details>
+    <button id="ed-plus" class="ed-fab" type="button" aria-label="Pilih yang mau diedit" title="Pilih yang mau diedit">+</button>
+    <div id="ed-sheet" class="ed-sheet" hidden>
+      <div class="ed-main">
+        <div class="ed-cats" role="tablist" aria-label="Kategori edit">
+          <button class="ed-cat on" data-cat="tema" type="button">Tema</button>
+          <button class="ed-cat" data-cat="chat" type="button">Chat</button>
+          <button class="ed-cat" data-cat="navigasi" type="button">Navigasi</button>
+          <button class="ed-cat" data-cat="animasi" type="button">Animasi</button>
+          <button class="ed-cat" data-cat="latar" type="button">Latar</button>
+        </div>
+        <div id="ed-grid" class="ed-grid"></div>
+        <div id="ed-adv" class="ed-adv">
+          <div id="edit-theme" hidden></div>
+          <div id="edit-bg" hidden></div>
+          <div id="edit-nav" hidden></div>
+        </div>
+        <div id="ed-size-p" class="ed-panel" hidden></div>
+        <div id="ed-curve-p" class="ed-panel" hidden></div>
+      </div>
+      <div class="ed-rail">
+        <button id="ed-r-size" class="ed-rbtn" type="button"><svg class="ic"><use href="#i-ed-ruler"/></svg><span>Ukuran</span></button>
+        <button id="ed-r-curve" class="ed-rbtn" type="button"><svg class="ic"><use href="#i-ed-curve"/></svg><span>Kurva</span></button>
+        <button id="ed-r-close" class="ed-rbtn" type="button"><svg class="ic"><use href="#i-ed-x"/></svg><span>Tutup</span></button>
+      </div>
+    </div>
   </section>
   <section id="pusat" hidden>
     <div class="pusat-head">
