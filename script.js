@@ -2,7 +2,12 @@ const $ = (s) => document.querySelector(s);
 const getToken = () => localStorage.getItem("nova_token");
 (() => { const m = /^#join=([\w-]{6,16})$/.exec(location.hash); if (m) try { localStorage.setItem("nova_join", m[1]); } catch {} })();  // tautan undangan: simpan dulu, belum tentu sudah login
 
+const ED = { on: false, draft: null, save: null };
 async function api(path, opts = {}) {
+  if (ED.on && path === "/theme" && opts && opts.method === "POST" && ED.save) return ED.save();
+  return apiLive(path, opts);
+}
+async function apiLive(path, opts = {}) {
   const headers = { "Content-Type": "application/json" };
   if (getToken()) headers.Authorization = "Bearer " + getToken();
   const res = await fetch("/api" + path, { ...opts, headers });
@@ -288,12 +293,12 @@ async function initDashboard() {
   const pick = (max, q, lim) => new Promise((res) => { const f = $("#pick"); f.value = ""; f.onchange = () => f.files[0] && resize(f.files[0], max, q, lim).then(res); f.click(); });
 
   const SCREENS = ["home", "upd", "calls", "profile", "room", "explore", "admin", "pusat", "musik", "edit"];
-  const loaders = { upd: () => { loadStories(); loadRooms(); }, calls: loadCalls, explore: loadRooms, pusat: () => loadPusat(), musik: () => drawOwnInline(), edit: () => edBuild(), profile: () => refreshPush(), admin: () => { $("#abanner").value = me.announce || ""; loadAdmin(); } };
+  const loaders = { upd: () => { loadStories(); loadRooms(); }, calls: loadCalls, explore: loadRooms, pusat: () => loadPusat(), musik: () => drawOwnInline(), edit: () => { edBuild(); edRenderPreview(); }, profile: () => refreshPush(), admin: () => { $("#abanner").value = me.announce || ""; loadAdmin(); } };
   const TITLES = { home: "NOVA WAWA", upd: "Pembaruan", calls: "Panggilan", profile: "Profil", explore: "Cari Saluran", admin: "Panel Owner", pusat: "Pusat lagu", musik: "Musik", edit: "Edit tampilan" };
   function show(id) {
     const wide = matchMedia("(min-width:900px)").matches;  // komputer: daftar chat tetap terlihat di kiri saat chat dibuka di kanan
     const prevId = st.screen;
-    st.screen = id; document.documentElement.dataset.screen = id; if (id !== "room" && id !== "explore" && id !== "admin" && id !== "pusat") st.tab = id;
+    st.screen = id; document.documentElement.dataset.screen = id; ED.on = id === "edit"; if (id !== "room" && id !== "explore" && id !== "admin" && id !== "pusat") st.tab = id;
     const base = wide && id === "room" ? st.tab : id;
     SCREENS.forEach((s) => ($("#" + s).hidden = s !== id && !(wide && id === "room" && s === st.tab)));
     if (TITLES[id]) {
@@ -1779,6 +1784,10 @@ async function initDashboard() {
   }
   const deriveAcc2 = (hex) => { try { const [h, s, l] = hex2hsl(hex); return hsl2hex((h + 150) % 360, Math.min(s, 85), Math.min(Math.max(l, 45), 68)); } catch { return "#22d3ee"; } };
   function applyTheme(id, acc, acc2) {
+    if (ED.on) { edSetDraftTheme(id, acc, acc2); return; }
+    return applyThemeLive(id, acc, acc2);
+  }
+  function applyThemeLive(id, acc, acc2) {
     scheduleThemeSave();
     if (id === "violet") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", id);
     if (id === "custom") {
@@ -1829,6 +1838,10 @@ async function initDashboard() {
     ind._x = newX; ind._w = newW;
   }
   function applyNavStyle(id) {
+    if (ED.on) { ED.draft.nav = id; edRenderPreview(); return; }
+    return applyNavStyleLive(id);
+  }
+  function applyNavStyleLive(id) {
     if (id === "glass") document.documentElement.setAttribute("data-nav", "glass"); else document.documentElement.removeAttribute("data-nav");
     localStorage.setItem("nova_navstyle", id === "classic" ? "" : id);
     $("#navsub").textContent = (NAVSTYLES.find((x) => x.id === id) || {}).name || "Klasik";
@@ -1870,12 +1883,7 @@ async function initDashboard() {
       { label: "Foto / video", run: () => { $("#edit-bg").hidden = false; } },
     ],
   };
-  function refreshEditPreview() {
-    const pv = $("#ed-preview"); if (!pv) return;
-    const it = edRead("nova_th_item", ITEM_DEFAULT) || {};
-    pv.style.setProperty("--pv-r", (it.r == null ? 14 : it.r) + "px");
-    pv.style.setProperty("--pv-bw", (it.bw == null ? 1 : it.bw) + "px");
-  }
+  function refreshEditPreview() { edRenderPreview(); }
   function edPanel(name) {
     $("#ed-size-p").hidden = name !== "size";
     $("#ed-curve-p").hidden = name !== "curve";
@@ -1912,15 +1920,15 @@ async function initDashboard() {
       r.oninput = () => { v.textContent = r.value; onChange(Number(r.value)); };
       w.append(s, r, v); return w;
     };
-    const fs = Number(localStorage.getItem("nova_fs_px")) || 17;
-    const cur = edRead("nova_th_item", ITEM_DEFAULT) || {};
+    const fs = ED.draft ? ED.draft.fs : 17;
+    const cur = (ED.draft && ED.draft.item) || {};
     host.append(
-      rng("Ukuran teks (px)", 15, 20, fs, (v) => { localStorage.setItem("nova_fs_px", String(v)); document.documentElement.style.fontSize = v + "px"; }),
-      rng("Sudut kartu chat", 0, 28, cur.r == null ? 14 : cur.r, (v) => { setItem({ ...edRead("nova_th_item", ITEM_DEFAULT), r: v }); refreshEditPreview(); })
+      rng("Ukuran teks (px)", 15, 20, fs, (v) => { ED.draft.fs = v; edRenderPreview(); }),
+      rng("Sudut kartu chat", 0, 28, cur.r == null ? 14 : cur.r, (v) => { ED.draft.item = { ...ED.draft.item, r: v }; edRenderPreview(); })
     );
   }
   function edCurveNow() {
-    const m = /cubic-bezier\(([^)]+)\)/.exec(localStorage.getItem("nova_ease") || "");
+    const m = /cubic-bezier\(([^)]+)\)/.exec((ED.draft && ED.draft.ease) || "");
     const v = m ? m[1].split(",").map((s) => parseFloat(s)) : [0.25, 0.1, 0.25, 1];
     return v.length === 4 && v.every((n) => !isNaN(n)) ? v : [0.25, 0.1, 0.25, 1];
   }
@@ -1942,8 +1950,7 @@ async function initDashboard() {
       l2.setAttribute("x1", 190); l2.setAttribute("y1", 10); l2.setAttribute("x2", X(x2)); l2.setAttribute("y2", Y(y2));
       path.setAttribute("d", "M10 190 C" + X(x1) + " " + Y(y1) + " " + X(x2) + " " + Y(y2) + " 190 10");
       const css = "cubic-bezier(" + [x1, y1, x2, y2].map((n) => n.toFixed(2)).join(", ") + ")";
-      document.documentElement.style.setProperty("--anim-ease", css);
-      localStorage.setItem("nova_ease", css);
+      ED.draft.ease = css; edRenderPreview();
       out.textContent = css;
     };
     let drag = 0;
@@ -1964,22 +1971,48 @@ async function initDashboard() {
     host.append(svg, chips, out);
     draw();
   }
-  const EDK = ["nova_theme", "nova_theme_acc", "nova_theme_acc2", "nova_theme_font", "nova_theme_ink", "nova_th_bg", "nova_th_anim", "nova_th_item", "nova_navstyle", "nova_ease", "nova_fs_px"];
   let edUndo = [], edRedo = [], edTimer = 0;
-  function edSnap() { const o = {}; EDK.forEach((k) => { o[k] = localStorage.getItem(k); }); return o; }
-  function edPush() { edUndo.push(edSnap()); if (edUndo.length > 50) edUndo.shift(); edRedo = []; }
-  function edApplyAll() {
+  function edDefaults() { return { theme: "krem", acc: "", acc2: "", bg: { type: "none" }, anim: { anim: "none", speed: 100 }, item: JSON.parse(JSON.stringify(ITEM_DEFAULT)), nav: "classic", fs: 17, ease: "" }; }
+  function edLive() {
     const g = (k) => localStorage.getItem(k);
-    applyTheme(g("nova_theme") === null ? "krem" : (g("nova_theme") || "violet"), g("nova_theme_acc") || "", g("nova_theme_acc2") || "");
-    setBg(edRead("nova_th_bg", { type: "none" }));
-    setAnim(edRead("nova_th_anim", { anim: "none", speed: 100 }));
-    setItem(edRead("nova_th_item", ITEM_DEFAULT));
-    applyNavStyle(g("nova_navstyle") || "classic");
-    const fs = g("nova_fs_px"); if (fs) document.documentElement.style.fontSize = fs + "px"; else document.documentElement.style.removeProperty("font-size");
-    const ez = g("nova_ease"); if (ez) document.documentElement.style.setProperty("--anim-ease", ez); else document.documentElement.style.removeProperty("--anim-ease");
-    refreshEditPreview();
+    return { theme: g("nova_theme") === null ? "krem" : (g("nova_theme") || "violet"), acc: g("nova_theme_acc") || "", acc2: g("nova_theme_acc2") || "", bg: edRead("nova_th_bg", { type: "none" }), anim: edRead("nova_th_anim", { anim: "none", speed: 100 }), item: edRead("nova_th_item", JSON.parse(JSON.stringify(ITEM_DEFAULT))), nav: g("nova_navstyle") || "classic", fs: Number(g("nova_fs_px")) || 17, ease: g("nova_ease") || "" };
   }
-  function edRestore(s) { EDK.forEach((k) => { if (s[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, s[k]); }); edApplyAll(); }
+  function edSetDraftTheme(id, acc, acc2) { ED.draft.theme = id; ED.draft.acc = id === "custom" ? (acc || "") : ""; ED.draft.acc2 = id === "custom" ? (acc2 || "") : ""; edRenderPreview(); }
+  function edThemeVars(id) {
+    const root = document.documentElement, prev = root.getAttribute("data-theme");
+    if (id === "violet") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", id);
+    const cs = getComputedStyle(root), out = {};
+    ["--bg", "--card", "--card-ink", "--ink", "--mut", "--y", "--red", "--grn", "--blue", "--bd", "--shadow"].forEach((k) => { const v = cs.getPropertyValue(k).trim(); if (v) out[k] = v; });
+    if (prev == null) root.removeAttribute("data-theme"); else root.setAttribute("data-theme", prev);
+    return out;
+  }
+  function edRenderPreview() {
+    const d = ED.draft, ab = $("#ed-artboard"), pv = $("#ed-preview");
+    if (!d || !ab || !pv) return;
+    Object.entries(edThemeVars(d.theme)).forEach(([k, v]) => pv.style.setProperty(k, v));
+    ab.style.fontSize = (d.fs || 17) + "px";
+    pv.style.setProperty("--anim-ease", d.ease || "ease");
+    const it = d.item || ITEM_DEFAULT;
+    pv.style.setProperty("--pv-r", (it.r == null ? 14 : it.r) + "px");
+    pv.style.setProperty("--pv-bw", (it.bw == null ? 1 : it.bw) + "px");
+    pv.style.setProperty("--pv-bc", it.bdc || "var(--bd)");
+    pv.classList.toggle("glass", d.nav === "glass");
+    const b = d.bg || { type: "none" };
+    ab.classList.toggle("ed-has-bg", b.type === "image" || b.type === "video");
+    ab.dataset.anim = d.anim && d.anim.anim ? d.anim.anim : "none";
+    let bgl = ab.querySelector(".ed-bgl");
+    if (!bgl) { bgl = document.createElement("div"); bgl.className = "ed-bgl"; ab.insertBefore(bgl, ab.firstChild); }
+    bgl.replaceChildren();
+    bgl.style.backgroundImage = b.type === "image" && b.url ? 'url("' + b.url + '")' : "";
+    bgl.style.opacity = b.opacity != null ? String(b.opacity / 100) : "1";
+    bgl.style.filter = b.blur ? "blur(" + b.blur + "px)" : "";
+    if (b.type === "video" && b.url) { const v = document.createElement("video"); v.src = b.url; v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; bgl.append(v); }
+    const ak = JSON.stringify(d.anim || {});
+    if (ab.dataset.animKey !== ak) { ab.dataset.animKey = ak; pv.classList.remove("ed-play"); void pv.offsetWidth; pv.classList.add("ed-play"); }
+  }
+  function edSnap() { return JSON.parse(JSON.stringify(ED.draft)); }
+  function edPush() { edUndo.push(edSnap()); if (edUndo.length > 50) edUndo.shift(); edRedo = []; }
+  function edRestore(s) { ED.draft = JSON.parse(JSON.stringify(s)); edRenderPreview(); }
   function edUndoNow() { if (!edUndo.length) return toast("Tidak ada yang bisa dibatalkan."); edRedo.push(edSnap()); edRestore(edUndo.pop()); }
   function edRedoNow() { if (!edRedo.length) return toast("Tidak ada yang bisa diulangi."); edUndo.push(edSnap()); edRestore(edRedo.pop()); }
   function edPlay() {
@@ -1989,9 +2022,29 @@ async function initDashboard() {
     clearInterval(edTimer); let t = 0; tl.textContent = "00:00:00";
     edTimer = setInterval(() => { t += 0.1; tl.textContent = "00:00:" + String(Math.min(Math.floor(t), 59)).padStart(2, "0"); if (t >= 1.5) clearInterval(edTimer); }, 100);
   }
+  async function edSave() {
+    const d = ED.draft; if (!d) return { theme: savedTheme };
+    const was = ED.on; ED.on = false;
+    try {
+      applyThemeLive(d.theme, d.acc, d.acc2);
+      applyNavStyleLive(d.nav);
+      if (window.novaSetBg) window.novaSetBg(d.bg);
+      if (window.novaSetAnim) window.novaSetAnim(d.anim);
+      if (window.novaSetItem) window.novaSetItem(d.item);
+      document.documentElement.style.fontSize = d.fs + "px"; localStorage.setItem("nova_fs_px", String(d.fs));
+      if (d.ease) { document.documentElement.style.setProperty("--anim-ease", d.ease); localStorage.setItem("nova_ease", d.ease); }
+      const res = await apiLive("/theme", { method: "POST", body: JSON.stringify(themeSnapshot(d.bg, d.anim, d.item)) });
+      savedTheme = (res && res.theme) || savedTheme;
+      toast("Tampilan tersimpan dan diterapkan.");
+      return res;
+    } catch (e) { toast(e.message || "Gagal menyimpan."); return { theme: savedTheme }; }
+    finally { ED.on = was; }
+  }
   function edBuild() {
+    if (!ED.draft) ED.draft = edLive();
     if ($("#ed-grid").dataset.built) return;
     $("#ed-grid").dataset.built = "1";
+    ED.save = edSave;
     openThemePicker($("#edit-theme")); openBgEditor($("#edit-bg")); renderNavInline();
     $("#ed-plus").onclick = () => edOpen(true);
     $("#ed-size").onclick = () => { edOpen(true); edPanel("size"); };
@@ -2001,19 +2054,12 @@ async function initDashboard() {
     $("#ed-undo").onclick = edUndoNow;
     $("#ed-redo").onclick = edRedoNow;
     $("#ed-last").onclick = edRedoNow;
-    $("#ed-first").onclick = () => { edPush(); EDK.forEach((k) => localStorage.removeItem(k)); edApplyAll(); };
+    $("#ed-first").onclick = () => { edPush(); ED.draft = edDefaults(); edRenderPreview(); };
     $("#ed-play").onclick = edPlay;
     $("#ed-dup").onclick = () => { localStorage.setItem("nova_ed_copy", JSON.stringify(edSnap())); toast("Pengaturan disalin."); };
     $("#ed-fit").onclick = () => $("#ed-artboard").classList.toggle("fit");
     document.querySelectorAll("#ed-sheet .ed-cat").forEach((b) => { b.onclick = () => edShowCat(b.dataset.cat); });
-    $("#ed-save").onclick = async () => {
-      const bg = edRead("nova_th_bg", { type: "none" }), anim = edRead("nova_th_anim", { anim: "none", speed: 100 }), item = edRead("nova_th_item", ITEM_DEFAULT);
-      try {
-        const res = await api("/theme", { method: "POST", body: JSON.stringify(themeSnapshot(bg, anim, item)) });
-        savedTheme = (res && res.theme) || savedTheme;
-        toast("Tampilan tersimpan.");
-      } catch (e) { toast(e.message || "Gagal menyimpan."); }
-    };
+    $("#ed-save").onclick = () => edSave();
     edOpen(false);
     refreshEditPreview();
   }
@@ -2103,9 +2149,9 @@ async function initDashboard() {
   const FONT_STACK = {};
   FONTS.forEach((f) => { FONT_STACK[f.id] = f.stack; });
   const readLS = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") || d; } catch { return d; } };
-  const setBg = (b) => { if (window.novaSetBg) window.novaSetBg(b); };
-  const setAnim = (a) => { if (window.novaSetAnim) window.novaSetAnim(a); };
-  const setItem = (it) => { if (window.novaSetItem) window.novaSetItem(it); };
+  const setBg = (b) => { if (ED.on) { ED.draft.bg = b; edRenderPreview(); return; } if (window.novaSetBg) window.novaSetBg(b); };
+  const setAnim = (a) => { if (ED.on) { ED.draft.anim = a; edRenderPreview(); return; } if (window.novaSetAnim) window.novaSetAnim(a); };
+  const setItem = (it) => { if (ED.on) { ED.draft.item = it; edRenderPreview(); return; } if (window.novaSetItem) window.novaSetItem(it); };
   function themeSnapshot(bg, anim, item) {
     const g = (k) => localStorage.getItem(k), t = g("nova_theme"), fstack = g("nova_theme_font") || "";
     const sv = savedTheme || {};
@@ -2126,7 +2172,7 @@ async function initDashboard() {
     el.textContent = bt + " · " + (TH_ANIMS.find((x) => x[0] === a.anim) || TH_ANIMS[0])[1];
   }
   function scheduleThemeSave() {
-    if (themeLoading || !themeLoaded) return;
+    if (ED.on || themeLoading || !themeLoaded) return;
     clearTimeout(themeSaveTimer);
     themeSaveTimer = setTimeout(async () => {
       try { savedTheme = (await api("/theme", { method: "POST", body: JSON.stringify(themeSnapshot()) })).theme; updateBgSub(); } catch {}
@@ -2956,3 +3002,31 @@ if (page === "forgot") initForgot();
 if (page === "reset") initReset();
 if (page === "verify") initVerify();
 if (page === "dashboard") initDashboard();
+
+// ---- pilih warna: palet sendiri pengganti kotak warna bawaan HP ----
+document.addEventListener("click", (e) => {
+  const inp = e.target && e.target.closest ? e.target.closest('input[type="color"]') : null;
+  if (!inp) return;
+  e.preventDefault();
+  openColorPopover(inp);
+}, true);
+function openColorPopover(inp) {
+  document.querySelectorAll(".cpk").forEach((x) => x.remove());
+  const pal = ["#ff4757", "#ff7f50", "#ffd93d", "#2ed573", "#1e90ff", "#8b5cf6", "#ff6b81", "#00d2d3", "#2f3437", "#6b7280", "#ffffff", "#f7f3ea", "#efe2c6", "#b8655d", "#6d8fb0", "#5f9a72"];
+  const box = document.createElement("div"); box.className = "cpk";
+  const grid = document.createElement("div"); grid.className = "cpk-grid";
+  const hexIn = document.createElement("input"); hexIn.type = "text"; hexIn.maxLength = 7; hexIn.value = inp.value || "#888888"; hexIn.setAttribute("aria-label", "Kode warna");
+  const done = () => box.remove();
+  const apply = (hex) => { inp.value = hex; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); };
+  pal.forEach((c) => { const b = document.createElement("button"); b.type = "button"; b.className = "cpk-sw"; b.style.background = c; b.setAttribute("aria-label", c); b.onclick = () => { apply(c); done(); }; grid.append(b); });
+  const row = document.createElement("div"); row.className = "cpk-row";
+  const ok = document.createElement("button"); ok.type = "button"; ok.className = "cpk-btn"; ok.textContent = "Setel";
+  ok.onclick = () => { const v = hexIn.value.trim(); if (/^#[0-9a-f]{6}$/i.test(v)) apply(v.toLowerCase()); done(); };
+  row.append(hexIn, ok);
+  const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "cpk-btn cpk-cancel"; cancel.textContent = "Batal"; cancel.onclick = done;
+  box.append(grid, row, cancel);
+  document.body.append(box);
+  const r = inp.getBoundingClientRect();
+  box.style.left = Math.max(8, Math.min(r.left, innerWidth - 310)) + "px";
+  box.style.top = Math.max(8, Math.min(r.bottom + 8, innerHeight - box.offsetHeight - 8)) + "px";
+}

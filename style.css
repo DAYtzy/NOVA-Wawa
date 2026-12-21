@@ -849,3 +849,28 @@ html[data-screen="edit"] .ed-tools-h{display:flex}
 .ed-cat{flex:0 0 auto;min-width:68px;display:grid;justify-items:center;gap:.15rem;padding:.4rem .3rem;border:0;border-radius:12px;background:none;color:var(--mut);font:600 .72rem var(--font);cursor:pointer}
 .ed-cat svg{width:22px;height:22px}
 .ed-cat.on{color:var(--red);background:var(--y)}
+
+/* ---- Edit: pratinjau draf (tidak langsung ke aplikasi), latar, animasi, dan kontrol bergaya ---- */
+.ed-bgl{position:absolute;inset:0;z-index:0;background-size:cover;background-position:center;pointer-events:none;overflow:hidden}
+.ed-bgl video{width:100%;height:100%;object-fit:cover}
+.ed-artboard .ep{z-index:1}
+.ed-artboard.ed-has-bg .ep{background:color-mix(in srgb,var(--card) 72%,transparent);backdrop-filter:blur(6px)}
+.ep-bub{border-color:var(--pv-bc,var(--bd))}
+.ep.glass .ep-nav{background:color-mix(in srgb,var(--card) 60%,transparent);border-radius:999px;padding:.45rem .6rem;backdrop-filter:blur(8px)}
+.ed-artboard[data-anim="fade"].ed-play .ep-bub{animation:edFade .6s var(--anim-ease,ease) both}
+.ed-artboard[data-anim="pop"].ed-play .ep-bub{animation:edPop .5s var(--anim-ease,ease) both}
+.ed-artboard[data-anim="slide"].ed-play .ep-bub{animation:edSlide .6s var(--anim-ease,ease) both}
+.ed-artboard[data-anim="float"].ed-play .ep-bub{animation:edFloat .8s var(--anim-ease,ease) both}
+@keyframes edFade{from{opacity:0}to{opacity:1}}
+@keyframes edPop{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+@keyframes edSlide{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+@keyframes edFloat{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+input[type=range]{accent-color:var(--red);height:28px}
+select{appearance:none;-webkit-appearance:none;min-height:46px;padding:.55rem 2.3rem .55rem .85rem;border-radius:12px;border:1px solid var(--bd);background:var(--bg) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' fill='none' stroke='%236b7280' stroke-width='2'/></svg>") no-repeat right .8rem center;color:var(--ink);font:inherit;font-weight:600}
+.cpk{position:fixed;z-index:40;width:min(300px,92vw);display:grid;gap:.6rem;padding:.8rem;background:var(--card);border:1px solid var(--bd);border-radius:16px;box-shadow:0 12px 30px var(--shadow)}
+.cpk-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:.4rem}
+.cpk-sw{width:100%;aspect-ratio:1;border-radius:10px;border:2px solid var(--bd);cursor:pointer;padding:0}
+.cpk-row{display:flex;gap:.5rem;align-items:center}
+.cpk-row input{flex:1;min-height:40px;padding:.4rem .6rem;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--ink);font:inherit}
+.cpk-btn{min-height:40px;padding:.4rem .9rem;border-radius:10px;border:0;background:var(--red);color:#fff;font-weight:700;cursor:pointer}
+.cpk-cancel{background:var(--y);color:var(--ink)}
