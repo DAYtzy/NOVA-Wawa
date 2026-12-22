@@ -14,6 +14,10 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-6 4z"/></symbol>
 <symbol id="i-story" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" stroke-dasharray="3.2 2.6"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></symbol>
+<symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
 <symbol id="i-channel" viewBox="0 0 24 24"><path d="M3 10v4h3l7 4V6L6 10z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></symbol>
 <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z"/></symbol>
 <symbol id="i-video" viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l6-3v10l-6-3"/></symbol>
@@ -91,7 +95,7 @@
       <button data-f="all" class="on"><svg class="ic"><use href="#i-chat"/></svg>Semua</button><button data-f="dm"><svg class="ic"><use href="#i-user"/></svg>Pribadi</button><button data-f="group"><svg class="ic"><use href="#i-users"/></svg>Grup</button><button data-f="channel"><svg class="ic"><use href="#i-channel"/></svg>Channel</button>
     </div>
     <ul id="list" class="list"></ul>
-    <p id="empty-list" class="hint">Belum ada chat. Tap + lalu masukkan ID temanmu untuk menyimpannya.</p>
+    <p id="empty-list" class="hint zstate"><svg class="ic"><use href="#i-chat"/></svg>Belum ada chat. Tap + lalu masukkan ID temanmu untuk menyimpannya.</p>
   </section>
   <section id="upd" hidden>
     <h2 class="sec">Status</h2>
@@ -104,7 +108,7 @@
   <section id="explore" hidden>
     <div class="sbox big"><svg class="ic"><use href="#i-search"/></svg><input id="xsearch" placeholder="Cari saluran..." aria-label="Cari saluran"></div>
     <ul id="xlist" class="list"></ul>
-    <p id="empty-x" class="hint">Belum ada saluran.</p>
+    <p id="empty-x" class="hint zstate"><svg class="ic"><use href="#i-channel"/></svg>Belum ada saluran.</p>
   </section>
   <section id="musik" hidden>
     <div class="card2 sw"><span class="lead-emo" aria-hidden="true">🎵</span><span><b>Putar musik di dashboard</b><small>Pemutar lagu tampil di atas daftar chat</small></span><button id="swmusic" class="swb" role="switch" aria-checked="true" aria-label="Putar musik"></button></div>
@@ -184,7 +188,7 @@
     <ul id="pusat-list" class="pusat-list"></ul>
     <p id="pusat-empty" class="pusat-empty" hidden>Belum ada lagu bebas.<br>Pemilik bisa menambahkannya dari formulir di atas.</p>
   </section>
-  <section id="calls" hidden><ul id="calllist" class="list"></ul><p id="empty-calls" class="hint">Belum ada panggilan. Buka chat teman lalu tap ikon telepon atau video.</p></section>
+  <section id="calls" hidden><ul id="calllist" class="list"></ul><p id="empty-calls" class="hint zstate"><svg class="ic"><use href="#i-phone"/></svg>Belum ada panggilan. Buka chat teman lalu tap ikon telepon atau video.</p></section>
   <section id="profile" hidden>
     <div class="pcard">
       <div id="pcover" class="cover"><button id="pcov" class="cam" aria-label="Ganti sampul" title="Ganti sampul"><svg class="ic"><use href="#i-camera"/></svg></button></div>

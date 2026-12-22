@@ -171,7 +171,7 @@ async function initDashboard() {
   const mk = (tag, txt, cls) => { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
   const hue = (n) => [...n].reduce((a, c) => a + c.charCodeAt(0), 0) * 37 % 360;
   const safeImg = (u) => (/^(data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}|logo\.png)$/.test(u || "") ? u : "");
-  const av = (n, img) => { const g = safeImg(img), e = mk("div", g ? "" : (n[0] || "?").toUpperCase(), "av"); e.style.background = g ? "url(" + g + ") center/cover" : "hsl(" + hue(n) + ",85%,78%)"; return e; };
+  const av = (n, img) => { const g = safeImg(img), e = mk("div", g ? "" : (n[0] || "?").toUpperCase(), "av"); e.style.background = g ? "url(" + g + ") center/cover" : "hsl(" + hue(n) + ",85%,78%)"; e.style.setProperty("--h", hue(n)); return e; };
   const toast = (msg) => {
     document.querySelectorAll(".toast").forEach((t) => t.remove());
     const t = mk("div", msg, "toast"); t.setAttribute("role", "status"); document.body.append(t);
@@ -332,7 +332,7 @@ async function initDashboard() {
       .sort((a, b) => (st.cpins.has(b.p) - st.cpins.has(a.p)) || (Date.parse(st.lastT[b.p]) || 0) - (Date.parse(st.lastT[a.p]) || 0));
     $("#empty-list").hidden = F.length > 0;
     $("#empty-list").textContent = E.length ? "Tidak ada chat yang cocok." : "Belum ada chat. Tap + lalu masukkan ID temanmu untuk menyimpannya.";
-    $("#list").replaceChildren(...F.map((e) => row(e.i, e.n, (st.cpins.has(e.p) ? "📌 " : "") + lastText(st.last[e.p]) || (e.k === "dm" ? e.p : e.k === "group" ? "Grup" : "Saluran"), () => open(e.p),
+    $("#list").replaceChildren(...F.map((e) => row(e.i, e.n, (lastText(st.last[e.p]) ? (st.cpins.has(e.p) ? "📌 " : "") + lastText(st.last[e.p]) : "") || (e.k === "dm" ? e.p : e.k === "group" ? "Grup" : "Saluran"), () => open(e.p),
       { time: st.lastT[e.p] ? short(st.lastT[e.p]) : "", badge: st.unread[e.p] || "", vb: e.bdg, tag: e.tag, avEl: e.k === "dm" ? null : chAv(e.k, e.i, e.n), online: e.k === "dm" && !!(st.seen[e.p] && st.seen[e.p].online) })));
     const lis = $("#list").children;
     F.forEach((e, i) => { const li = lis[i]; if (li && !animSeen.has(e.p)) { animSeen.add(e.p); li.classList.add("nova-new"); } });
@@ -354,7 +354,7 @@ async function initDashboard() {
     /* Saluran */
     const chs = st.rooms.filter((r) => r.kind === "channel");
     const chRow = (r) => row(null, r.name, r.count + " pengikut" + (r.about ? " · " + r.about : ""), () => (r.joined ? open("R-" + r.id) : joinCh(r.id)),
-      { vb: r.bdg, tag: RB[r.bdg] || "", avEl: chAv("channel", r.avatar, r.name), badge: r.owner === me.player_id ? "ADMIN" : st.unread["R-" + r.id] || "", icon: r.joined ? null : ic("plus", "pbtn") });
+      { vb: r.bdg, tag: RB[r.bdg] || "", avEl: chAv("channel", r.avatar, r.name), badge: r.owner === me.player_id ? "ADMIN" : st.unread["R-" + r.id] || "", icon: r.joined ? null : mk("span", "Ikuti", "fbtn") });
     const mineCh = chs.filter((r) => r.joined), finds = chs.filter((r) => !r.joined);
     $("#mych").replaceChildren(...mineCh.map(chRow));
     $("#find-h").hidden = !finds.length;
@@ -568,16 +568,23 @@ async function initDashboard() {
       if (e.target !== d) return;
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); bubbleMenu(d); }
       else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-        const n = e.key === "ArrowUp" ? d.previousElementSibling : d.nextElementSibling;
+        let n = e.key === "ArrowUp" ? d.previousElementSibling : d.nextElementSibling;
+        while (n && n.classList.contains("daysep")) n = e.key === "ArrowUp" ? n.previousElementSibling : n.nextElementSibling;  // lewati pemisah tanggal
         if (n && n.classList.contains("bub")) { e.preventDefault(); d.tabIndex = -1; n.tabIndex = 0; n.focus(); }
       }
     });
   }
+  const dayKey = (t) => new Date(t).toDateString();
+  const dayLabel = (t) => { const d = new Date(t), n = new Date(), y = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1); return d.toDateString() === n.toDateString() ? "Hari ini" : d.toDateString() === y.toDateString() ? "Kemarin" : d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }); };
   function addMsg(m) {
     const mine = m.sender === me.player_id, key = isRoom(m.to) || mine ? m.to : m.sender;
     st.last[key] = m.body; st.lastT[key] = m.t;
-    const r = roomOf(st.cur || ""), sid = stkId(m.body), md = medOf(m.body), vn = vnOf(m.body), d = mk("div", null, "bub " + (mine ? "out" : "in") + (sid ? " sticker" : "") + (md ? " media" : "")), box = mk("div"), mt = mk("div", null, "mt");
-    if (!mine && r && r.kind === "group") box.append(mk("small", nameOf(m.sender), "who"));
+    const ms = $("#msgs"), dk = dayKey(m.t);
+    let prev = ms.lastElementChild;
+    if ((prev ? (prev._m ? dayKey(prev._m.t) : prev.dataset.day) : null) !== dk) { const sep = mk("div", dayLabel(m.t), "daysep"); sep.dataset.day = dk; ms.append(sep); prev = null; }  // pemisah tanggal
+    const cont = !!prev && !!prev._m && prev._m.sender === m.sender && prev.classList.contains(mine ? "out" : "in");  // satu rangkaian dari pengirim yang sama
+    const r = roomOf(st.cur || ""), sid = stkId(m.body), md = medOf(m.body), vn = vnOf(m.body), d = mk("div", null, "bub " + (mine ? "out" : "in") + (sid ? " sticker" : "") + (md ? " media" : "") + (cont ? " cont" : "")), box = mk("div"), mt = mk("div", null, "mt");
+    if (!mine && r && r.kind === "group" && !cont) { const who = nameOf(m.sender), w = mk("small", who, "who"); w.style.setProperty("--h", hue(who)); box.append(w); }
     if (m.reply) box.append(quoteEl(m.reply));
     if (sid) { const im = mk("img", null, "smsg"); im.src = m.local || "/api/stickers/" + sid; im.alt = "Stiker"; box.append(im); }
     else if (md) box.append(...mediaBox(m, md));
@@ -1031,7 +1038,7 @@ async function initDashboard() {
       im.src = meta.thumb || meta.url; im.alt = meta.kind === "video" ? "Video" : "Foto"; im.loading = "lazy"; t.append(im);
       if (meta.kind === "video") { t.append(ic("play", "pl")); if (meta.dur) t.append(mk("small", fmtDur(meta.dur), "dur")); }
       if (meta.pending) { const pr = mk("div", null, "mprog"); pr.append(mk("i")); t.append(pr); }
-      t.onclick = () => viewMedia(meta);
+      t.onclick = () => viewMedia(meta, { who: nameOf(m.sender), img: imgOf(m.sender), sub: m.t ? tm(m.t) : "" });
       wrap.append(t); if (meta.caption) { cap.textContent = meta.caption; cap.hidden = false; }
     };
     if (m.local) draw(m.local); else { wrap.append(mk("div", "Memuat...", "mph")); needMeta(md.id, draw); }
@@ -1039,15 +1046,67 @@ async function initDashboard() {
   }
   function viewMedia(meta, opts = {}) {
     const prev = document.activeElement, back = mk("div", null, "mv"), bar = mk("div", null, "mv-bar"), x = mk("button", null, "hb"), body = mk("div", null, "mv-body");
-    x.type = "button"; x.setAttribute("aria-label", "Tutup"); x.append(ic("x")); bar.append(x, mk("b", opts.title || ""));
-    let el;
-    if (meta.kind === "video") { el = mk("video"); el.src = meta.url; el.controls = true; el.autoplay = true; el.playsInline = true; el.setAttribute("playsinline", ""); }
-    else { el = mk("img"); el.src = meta.url; el.alt = "Foto"; }
-    body.append(el); if (meta.caption) body.append(mk("p", meta.caption, "mv-cap"));
+    x.type = "button"; x.setAttribute("aria-label", "Tutup"); x.append(ic("x")); bar.append(x);
+    if (opts.who) { const who = mk("div", null, "mv-who"); who.append(mk("b", opts.who), mk("small", opts.sub || "")); bar.append(av(opts.who, opts.img), who); } else if (opts.title) bar.append(mk("b", opts.title));
+    let el, vp = null;
+    const poster = meta.thumb ? String(meta.thumb).replace(/"/g, "%22") : "";
+    if (meta.kind === "video") { vp = vidPlayer(meta); el = vp.video; body.append(vp.root); back.classList.add("mvv"); if (poster) back.style.setProperty("--poster", 'url("' + poster + '")'); }
+    else { el = mk("img"); el.src = meta.url; el.alt = "Foto"; body.append(el); }
+    if (meta.caption) body.append(mk("p", meta.caption, "mv-cap"));
     back.append(bar, body); document.body.append(back);
-    const close = () => { document.removeEventListener("keydown", onKey, true); if (el.pause) el.pause(); back.remove(); if (prev && prev.focus) prev.focus(); if (opts.onClose) opts.onClose(); };
+    const close = () => { document.removeEventListener("keydown", onKey, true); if (el.pause) el.pause(); if (vp) vp.stop(); back.remove(); if (prev && prev.focus) prev.focus(); if (opts.onClose) opts.onClose(); };
     const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); close(); } };
     document.addEventListener("keydown", onKey, true); x.onclick = close; x.focus();
+  }
+  const fmtClk = (n) => { n = Math.max(0, Math.floor(isFinite(n) ? n : 0)); const h = Math.floor(n / 3600), m = Math.floor((n % 3600) / 60), s = String(n % 60).padStart(2, "0"); return h ? h + ":" + String(m).padStart(2, "0") + ":" + s : m + ":" + s; };
+  function vidPlayer(meta) {  // pemutar video sendiri: tombol besar, bilah progres, waktu, suara, kecepatan, layar penuh
+    const root = mk("div", null, "vp"), frame = mk("div", null, "vp-frame"), stage = mk("div", null, "vp-stage"), v = mk("video", null, "vp-v");
+    const big = mk("button", null, "vp-big"), load = mk("div", null, "vp-load"), err = mk("div", "Video tidak bisa diputar", "vp-err");
+    const ctrl = mk("div", null, "vp-ctrl"), prog = mk("div", null, "vp-prog"), buf = mk("i", null, "vp-buf"), fill = mk("i", null, "vp-fill"), knob = mk("b", null, "vp-knob");
+    const row = mk("div", null, "vp-row"), play = mk("button", null, "vp-b vp-play"), time = mk("span", "0:00 / 0:00", "vp-t"), sp = mk("span", null, "sp");
+    const speed = mk("button", "1x", "vp-speed"), mute = mk("button", null, "vp-b vp-mute"), full = mk("button", null, "vp-b vp-full");
+    v.src = meta.url; v.preload = "metadata"; v.autoplay = true; v.playsInline = true; v.setAttribute("playsinline", "");
+    if (meta.thumb) v.poster = meta.thumb;
+    [big, play, mute, full, speed].forEach((b) => { b.type = "button"; });
+    prog.setAttribute("role", "slider"); prog.setAttribute("aria-label", "Posisi video"); prog.tabIndex = 0; knob.className = "vp-knob"; prog.append(buf, fill, knob);
+    speed.setAttribute("aria-label", "Kecepatan putar"); full.setAttribute("aria-label", "Layar penuh"); full.append(ic("full"));
+    row.append(play, time, sp, speed, mute, full); ctrl.append(prog, row); stage.append(v, load, big); frame.append(stage, ctrl, err); root.append(frame);
+    let seeking = false, hideT = 0;
+    const dur = () => (v.duration > 0 && isFinite(v.duration) ? v.duration : meta.dur || 0);
+    const sync = () => {
+      const paused = v.paused || v.ended, ico = paused ? "play" : "pause";
+      root.classList.toggle("paused", paused);
+      big.replaceChildren(ic(ico, "fl")); play.replaceChildren(ic(ico, "fl"));
+      big.setAttribute("aria-label", paused ? "Putar" : "Jeda"); play.setAttribute("aria-label", paused ? "Putar" : "Jeda");
+      mute.replaceChildren(ic(v.muted || v.volume === 0 ? "mute" : "vol")); mute.setAttribute("aria-label", v.muted ? "Nyalakan suara" : "Bisukan");
+    };
+    const shown = () => { const d = dur(), p = d ? Math.min(100, v.currentTime / d * 100) : 0; fill.style.width = p + "%"; knob.style.left = p + "%"; prog.setAttribute("aria-valuenow", String(Math.round(p))); time.textContent = fmtClk(v.currentTime) + " / " + fmtClk(d); };
+    const wake = () => { root.classList.add("show"); clearTimeout(hideT); if (!v.paused && !v.ended) hideT = setTimeout(() => root.classList.remove("show"), 2600); };
+    const toggle = () => { if (v.ended) v.currentTime = 0; if (v.paused) v.play().catch(() => sync()); else v.pause(); };
+    const seek = (e) => { const d = dur(), r = prog.getBoundingClientRect(); if (!d || !r.width) return; v.currentTime = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * d; shown(); };
+    v.addEventListener("play", () => { sync(); wake(); });
+    v.addEventListener("pause", () => { sync(); clearTimeout(hideT); root.classList.add("show"); });
+    v.addEventListener("ended", () => { sync(); root.classList.add("show"); });
+    v.addEventListener("volumechange", sync);
+    v.addEventListener("timeupdate", shown); v.addEventListener("durationchange", shown);
+    v.addEventListener("loadedmetadata", () => { shown(); root.classList.remove("wait"); });
+    v.addEventListener("waiting", () => root.classList.add("wait")); v.addEventListener("playing", () => root.classList.remove("wait")); v.addEventListener("canplay", () => root.classList.remove("wait"));
+    v.addEventListener("progress", () => { const b = v.buffered, d = dur(); if (b.length && d) buf.style.width = Math.min(100, b.end(b.length - 1) / d * 100) + "%"; });
+    v.addEventListener("error", () => root.classList.add("err"));
+    root.addEventListener("pointermove", wake); root.addEventListener("pointerdown", wake);
+    stage.addEventListener("click", () => toggle());
+    big.addEventListener("click", (e) => { e.stopPropagation(); toggle(); });
+    play.onclick = toggle;
+    mute.onclick = () => { v.muted = !v.muted; };
+    speed.onclick = () => { const k = [1, 1.5, 2], r = k[(k.indexOf(v.playbackRate) + 1) % k.length]; v.playbackRate = r; speed.textContent = r + "x"; };
+    full.onclick = () => { const f = v.requestFullscreen ? v.requestFullscreen() : v.webkitEnterFullscreen && v.webkitEnterFullscreen(); if (f && f.catch) f.catch(() => {}); };
+    prog.addEventListener("pointerdown", (e) => { seeking = true; prog.classList.add("drag"); try { prog.setPointerCapture(e.pointerId); } catch (_) {} seek(e); wake(); });
+    prog.addEventListener("pointermove", (e) => { if (seeking) seek(e); });
+    const endSeek = () => { seeking = false; prog.classList.remove("drag"); };
+    prog.addEventListener("pointerup", endSeek); prog.addEventListener("pointercancel", endSeek);
+    prog.addEventListener("keydown", (e) => { if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return; e.preventDefault(); const d = dur(); v.currentTime = Math.max(0, Math.min(d, v.currentTime + (e.key === "ArrowRight" ? 5 : -5))); shown(); });
+    sync(); shown();
+    return { root, video: v, stop: () => clearTimeout(hideT) };
   }
   async function openOnce(id, meta, redraw) {
     const after = () => { mcache[id] = { ...meta, state: "opened" }; redraw(mcache[id]); };
