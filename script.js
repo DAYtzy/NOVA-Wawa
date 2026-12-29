@@ -52,8 +52,8 @@ function initLogin() {
   const yi = document.querySelector('#register-form [name="birth_year"]');
   if (yi) {
     const cy = new Date().getFullYear();
-    yi.max = cy - 13; yi.min = cy - 120; yi.placeholder = String(cy - 25);
-    yi.addEventListener("invalid", () => yi.setCustomValidity(yi.validity.rangeOverflow ? "Kamu harus berusia minimal 13 tahun untuk memakai NOVA WAWA." : yi.validity.rangeUnderflow ? "Tahun lahir tidak valid." : ""));
+    yi.max = cy; yi.min = cy - 120; yi.placeholder = String(cy - 25);
+    yi.addEventListener("invalid", () => yi.setCustomValidity(yi.validity.rangeOverflow ? "Tahun lahir tidak valid." : yi.validity.rangeUnderflow ? "Tahun lahir tidak valid." : ""));
     yi.addEventListener("input", () => yi.setCustomValidity(""));
   }
   document.querySelectorAll(".tab").forEach((t) =>

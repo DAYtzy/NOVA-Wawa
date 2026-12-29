@@ -1684,7 +1684,6 @@ def profile_post(db, u):
         e.public = bool(d["public"])
     if "show_seen" in d:
         e.show_seen = bool(d["show_seen"])
-        db.add(g)
     if d.get("msg_vis") in ("all", "contacts"):
         pm = db.get(PrivPref, u.player_id) or PrivPref(player_id=u.player_id, story_vis="all", seen_vis="all", msg_vis="all")
         db.add(pm)
