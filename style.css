@@ -276,7 +276,7 @@ body[data-page="landing"]{background:#000;overflow:hidden;touch-action:manipulat
 /* dialog & toast bergaya NOVA (pengganti popup bawaan browser) */
 textarea{border:1px solid var(--bd);background:var(--card);padding:.7rem;font:inherit;color:var(--card-ink);border-radius:var(--r-sm);resize:vertical;width:100%}
 textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
-.dlg-back{position:fixed;inset:0;z-index:30;background:rgba(17,17,17,.62);display:grid;place-items:center;padding:1rem;animation:fadein .2s}
+.dlg-back{position:fixed;inset:0;z-index:38;background:rgba(17,17,17,.62);display:grid;place-items:center;padding:1rem;animation:fadein .2s}
 .dlg{width:min(420px,100%);max-height:min(92dvh,calc(var(--vvh,100dvh) - 1.5rem));overflow:auto;background:var(--bg);border:1px solid var(--bd);border-radius:var(--r-lg);box-shadow:0 10px 32px var(--shadow);padding:1.2rem;animation:popin .35s cubic-bezier(.34,1.56,.64,1)}
 .dlg h2{margin:0;font-size:1.4rem;letter-spacing:.04em}
 .dlg-d{margin:0;color:var(--mut);font-size:.95rem}

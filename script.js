@@ -2625,7 +2625,6 @@ async function initDashboard() {
     const hero = mk("div", null, "rhero"); const h2 = mk("h2", r.name); if (r.bdg) h2.append(ic("seal", "seal " + r.bdg), mk("i", RB[r.bdg], "own"));
     hero.append(chAv(r.kind, r.avatar, r.name), h2, mk("small", jenis[0].toUpperCase() + jenis.slice(1) + " · " + r.count + (grp ? " anggota" : " pengikut")));
     if (r.about) hero.append(mk("p", r.about, "rabout"));
-    if (canEdit) { const eb = mk("button", "✎ Edit nama & bio", "btn ghost"); eb.type = "button"; eb.onclick = renameRoom; hero.append(eb); }
     const qa = mk("div", null, "rqa"), qbtn = (icon, label, fn) => { const b = mk("button", null, "qa"); b.type = "button"; b.append(ic(icon), mk("span", label)); b.onclick = fn; qa.append(b); return b; };
     qbtn("search", "Cari", () => { close(); chatSearch(); });
     const mb = qbtn("mic", st.mutes.has(chat) ? "Aktifkan" : "Bisukan", async () => { await toggleMute(chat); mb.lastChild.textContent = st.mutes.has(chat) ? "Aktifkan" : "Bisukan"; });
