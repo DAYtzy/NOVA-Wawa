@@ -222,7 +222,7 @@ async function initDashboard() {
       const err = mk("p", "", "dlg-e"); err.setAttribute("role", "alert"); form.append(err);
       const row = mk("div", null, "dlg-b"), no = mk("button", cancel || "Batal", "btn ghost"), yes = mk("button", ok, "btn");
       no.type = "button"; yes.type = "submit"; if (ok === null) { no.textContent = cancel || "Tutup"; row.append(no); } else row.append(no, yes); form.append(row);
-      box.append(form); back.append(box); document.body.append(back);
+      box.append(form); back.append(box); back.style.zIndex = "38"; document.body.append(back);  // di atas panel info (z-index 35) walau CSS yang tersimpan di HP masih lama
       const vv = window.visualViewport, fitVV = () => { if (!vv) return; back.style.top = vv.offsetTop + "px"; back.style.height = vv.height + "px"; back.style.setProperty("--vvh", vv.height + "px"); };  // saat keyboard HP muncul, dialog tetap di area yang terlihat
       fitVV(); if (vv) { vv.addEventListener("resize", fitVV); vv.addEventListener("scroll", fitVV); }
       const done = (v) => { document.removeEventListener("keydown", onKey, true); if (vv) { vv.removeEventListener("resize", fitVV); vv.removeEventListener("scroll", fitVV); } back.remove(); if (prev && prev.focus) prev.focus(); resolve(v); };
