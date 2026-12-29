@@ -153,6 +153,14 @@ function initLogin() {
   birthIn.addEventListener("input", cekAnak);
   cekAnak();
   submit($("#register-form"), "/register");
+  // mata: tampilkan/sembunyikan sandi di form masuk dan daftar
+  const EYE = '<svg class="ic" viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>', EYE_OFF = '<svg class="ic" viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>';
+  document.querySelectorAll('input[type="password"]').forEach((inp) => {
+    if (inp.dataset.eye) return; inp.dataset.eye = "1";
+    const wrap = document.createElement("span"); wrap.className = "pw-wrap"; inp.parentNode.insertBefore(wrap, inp); wrap.append(inp);
+    const b = document.createElement("button"); b.type = "button"; b.className = "pw-eye"; b.setAttribute("aria-label", "Tampilkan sandi"); b.innerHTML = EYE; wrap.append(b);
+    b.onclick = () => { const show = inp.type === "password"; inp.type = show ? "text" : "password"; b.innerHTML = show ? EYE_OFF : EYE; b.setAttribute("aria-label", show ? "Sembunyikan sandi" : "Tampilkan sandi"); };
+  });
 }
 
 /* ---------- Dashboard: chat, grup, saluran, story, panggilan, profil ---------- */
@@ -161,6 +169,7 @@ async function initDashboard() {
   if (!getToken()) return logout();
   let me;
   try { me = (await api("/me")).user; } catch { return logout(); }
+  try { IDENT = (await api("/identity")).ident || {}; } catch {}
   { // tampilan sesuai usia: anak (di bawah 13), dewasa, lansia (60 tahun ke atas)
     const umur = me.birth_year ? new Date().getFullYear() - me.birth_year : null;
     const grup = umur === null ? "" : umur < 13 ? "anak" : umur >= 60 ? "lansia" : "dewasa";
@@ -186,7 +195,7 @@ async function initDashboard() {
   const pollOf = (b) => { const m = POLL.exec(b || ""); return m && { id: Number(m[1]) }; };
   const VN = /^\[vn:([0-9a-f]{24})\]$/;
   const vnOf = (b) => { const m = VN.exec(b || ""); return m && { id: m[1] }; };
-  const lastText = (b) => { if (b === DEL) return "Pesan dihapus"; if (VN.test(b || "")) return "Pesan suara"; if (POLL.test(b || "")) return "Polling"; const k = medOf(b); return k ? (k.kind === "video" ? "Video" : "Foto") + (k.once ? " 1x lihat" : "") : stkId(b) ? "Stiker" : b; };
+  const lastText = (b0) => { const b = plainOf(b0); if (b === DEL) return "Pesan dihapus"; if (VN.test(b || "")) return "Pesan suara"; if (POLL.test(b || "")) return "Polling"; const k = medOf(b); return k ? (k.kind === "video" ? "Video" : "Foto") + (k.once ? " 1x lihat" : "") : stkId(b) ? "Stiker" : b; };
   const fmtDur = (n) => Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
   const sha24 = async (t) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].slice(0, 12).map((x) => x.toString(16).padStart(2, "0")).join("");
   /* Kotak dialog bergaya NOVA, pengganti prompt() bawaan browser. Hasil: objek isian, atau null kalau dibatalkan. */
@@ -255,6 +264,11 @@ async function initDashboard() {
   const contact = (p) => st.contacts.find((c) => c.player_id === p);
   const saved = (p) => !!contact(p);
   const OFFICIAL = "NOVA";
+  const ROLE_RX = /^\[\[role:(owner|mod|cc)\]\]/, ROLE_DEF = { owner: "Pemilik", mod: "Moderator", cc: "Co-Chief" };  // pesan resmi dari owner/mod/CC diawali tanda peran
+  const roleOf = (b) => { const m = ROLE_RX.exec(b || ""); return m ? m[1] : ""; };
+  const plainOf = (b) => (b || "").replace(ROLE_RX, "");
+  let IDENT = {};  // identitas pengirim resmi per peran (nama, title, foto), diatur owner
+  const officialHead = (role) => { const idn = IDENT[role] || {}, name = idn.name || ROLE_DEF[role], head = mk("div", null, "oidn"), info = mk("div", null, "oinfo"); info.append(mk("b", name), mk("small", idn.title || "Akun resmi NOVA WAWA")); head.append(av(name, idn.avatar || ""), info); return head; };
   const VIS = { all: "Semua yang menyimpan ID-ku", mutual: "Hanya kontak yang juga kusimpan", none: "Tidak ada" };
   const MSG_VIS = { all: "Semua orang yang punya ID-ku", contacts: "Hanya yang ID-nya sudah kusimpan" };
   const nameOf = (p) => (p === me.player_id ? me.full_name : p === OFFICIAL ? "NOVA WAWA" : isRoom(p) ? (roomOf(p) || { name: "Grup" }).name : (contact(p) || { full_name: p }).full_name);
@@ -579,6 +593,8 @@ async function initDashboard() {
   const dayKey = (t) => new Date(t).toDateString();
   const dayLabel = (t) => { const d = new Date(t), n = new Date(), y = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1); return d.toDateString() === n.toDateString() ? "Hari ini" : d.toDateString() === y.toDateString() ? "Kemarin" : d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }); };
   function addMsg(m) {
+    const role = m.sender === OFFICIAL ? roleOf(m.body) : "";
+    if (role) m = { ...m, body: plainOf(m.body) };  // isi tanpa tanda peran; identitasnya dirender di officialHead
     const mine = m.sender === me.player_id, key = isRoom(m.to) || mine ? m.to : m.sender;
     st.last[key] = m.body; st.lastT[key] = m.t;
     const ms = $("#msgs"), dk = dayKey(m.t);
@@ -598,6 +614,7 @@ async function initDashboard() {
     if (mine) { d.dataset.to = m.to; d.dataset.t = m.t; mt.append(tick(m)); }
     d.append(box, mt);
     d._m = m; if (m.id) d.dataset.id = m.id; bubbleGestures(d);
+    if (role) { box.prepend(officialHead(role)); d.classList.add("official"); }
     if (m.body === DEL) markDeleted(d); else renderReacts(d);
     $("#msgs").append(d); $("#msgs").scrollTop = 1e9;
     return d;
@@ -612,7 +629,7 @@ async function initDashboard() {
     $("#rid").className = ""; $("#rid").textContent = r ? (r.kind === "group" ? "Grup" : "Saluran · " + r.count + " pengikut") : p;
     roomSub(); $("#tray").hidden = true;
     $("#savebtn").hidden = !!r || saved(p) || p === OFFICIAL; $("#morebtn").hidden = p === OFFICIAL; $("#vbtn").hidden = $("#abtn").hidden = !!r || p === OFFICIAL;
-    $("#form").hidden = (!!r && r.kind === "channel" && r.owner !== me.player_id) || p === OFFICIAL;
+    $("#form").hidden = (!!r && r.kind === "channel" && r.owner !== me.player_id) || (p === OFFICIAL && !(me.owner || me.mod || me.cc));
     $("#msgs").replaceChildren(); show("room");
     document.querySelectorAll(".pinbar,.msearch").forEach((x) => x.remove()); st.pin = null;
     (await api("/history?peer=" + encodeURIComponent(p))).messages.forEach(addMsg);
@@ -627,6 +644,7 @@ async function initDashboard() {
     const v = $("#text").value.trim();
     if (!v || !st.cur) return;
     $("#text").value = ""; upd();
+    if (st.cur === OFFICIAL) { try { const r = await api("/official/post", { method: "POST", body: JSON.stringify({ text: v }) }); toast("Terkirim ke " + r.sent + " pengguna"); open(OFFICIAL); } catch (err) { $("#text").value = v; toast(err.message); } return; }
     const rp = st.replyTo; clearReply();
     const to = st.cur, el = addMsg({ sender: me.player_id, to, kind: "text", body: v, t: new Date().toISOString(), pending: true, reply: rp ? { id: rp.id, sender: rp.sender, body: rp.body } : undefined });
     try {
@@ -2743,7 +2761,25 @@ async function initDashboard() {
     badge_red_on: "memberi centang merah", badge_red_off: "mencabut centang merah", badge_gray_on: "memberi centang abu-abu", badge_gray_off: "mencabut centang abu-abu", badge_yellow_on: "memberi centang kuning", badge_yellow_off: "mencabut centang kuning", kick_member: "mengeluarkan anggota", resmi_on: "memberi title Resmi", resmi_off: "mencabut title Resmi" };
   const BADGES = [["red", "merah"], ["gray", "abu-abu"], ["yellow", "kuning"]];
   const emptyLi = (t) => { const li = mk("li", t, "hint"); return li; };
+  function buildIdentBox() {
+    if ($("#identbox")) return;
+    const box = mk("div", null, "card2 col"); box.id = "identbox";
+    box.append(mk("b", "Identitas pengirim resmi"), mk("small", "Dipakai saat owner, mod, atau CC mengirim pesan ke akun resmi NOVA WAWA. Kosongkan untuk nama default."));
+    for (const role of ["owner", "mod", "cc"]) {
+      const cur = IDENT[role] || {}; let foto = cur.avatar || "";
+      const row = mk("div", null, "ident-row"), prev = av(cur.name || ROLE_DEF[role], foto), info = mk("div", null, "ident-info");
+      const nm = mk("input"); nm.placeholder = "Nama (" + ROLE_DEF[role] + ")"; nm.value = cur.name || ""; nm.maxLength = 30;
+      const tt = mk("input"); tt.placeholder = "Title, contoh: Pemilik NOVA WAWA"; tt.value = cur.title || ""; tt.maxLength = 40;
+      const pk = mk("button", "Ganti foto", "pill"); pk.type = "button";
+      pk.onclick = async () => { const d = await pick(160, 0.8, 50000); if (d) { foto = d; prev.style.background = "url(" + d + ") center/cover"; } };
+      const sv = mk("button", "Simpan " + ROLE_DEF[role], "btn"); sv.type = "button";
+      sv.onclick = async () => { try { const r = await api("/admin/identity", { method: "POST", body: JSON.stringify({ role, name: nm.value.trim(), title: tt.value.trim(), avatar: foto }) }); IDENT = r.ident || IDENT; toast("Identitas " + ROLE_DEF[role] + " tersimpan"); } catch (e) { toast(e.message); } };
+      info.append(nm, tt, pk, sv); row.append(prev, info); box.append(row);
+    }
+    $("#admin").append(box);
+  }
   async function loadAdmin() {
+    if (me.owner) buildIdentBox();
     try {
       const q = $("#ausearch").value.trim();
       const own = !!me.is_owner, sec = own || !!me.resmi;

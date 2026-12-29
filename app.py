@@ -1554,6 +1554,77 @@ def adm_health(db, u):
                    media=db.query(func.count(Media.id)).scalar() or 0)
 
 
+ROLE_KEYS = ("owner", "mod", "cc")
+ROLE_LABEL = {"owner": "Pemilik", "mod": "Moderator", "cc": "Co-Chief"}
+
+
+def role_of(u):
+    """Peran yang boleh mengirim pesan ke akun resmi: owner, mod, atau cc. Selain itu kosong."""
+    if is_owner(u):
+        return "owner"
+    if is_mod(u):
+        return "mod"
+    if is_cc(u):
+        return "cc"
+    return ""
+
+
+def get_ident(db):
+    s_ = db.get(AppSetting, "ident")
+    try:
+        d_ = json.loads(s_.value) if s_ and s_.value else {}
+    except Exception:
+        d_ = {}
+    return d_ if isinstance(d_, dict) else {}
+
+
+@app.get("/api/identity")
+@authed
+def identity_get(db, u):
+    return jsonify(ident=get_ident(db))
+
+
+@app.post("/api/admin/identity")
+@owner_only
+def adm_identity(db, u):
+    d_ = request.get_json(silent=True) or {}
+    role = d_.get("role")
+    if role not in ROLE_KEYS:
+        return jsonify(error="Peran tidak dikenal."), 400
+    name = clean(d_.get("name"), 30) or ROLE_LABEL[role]
+    title = clean(d_.get("title"), 40)
+    avatar = d_.get("avatar") or ""
+    if avatar and not safe_data_url(avatar, 80000):
+        return jsonify(error="Foto tidak valid atau terlalu besar."), 400
+    data = get_ident(db)
+    data[role] = {"name": name, "title": title, "avatar": avatar}
+    s_ = db.get(AppSetting, "ident") or AppSetting(key="ident")
+    s_.value = json.dumps(data, ensure_ascii=False)
+    db.add(s_)
+    audit(db, u, "identity", role, name)
+    db.commit()
+    return jsonify(ident=data)
+
+
+@app.post("/api/official/post")
+@authed
+def official_post(db, u):
+    role = role_of(u)
+    if not role:
+        return jsonify(error="Hanya owner, mod, atau CC yang bisa mengirim pesan ke akun resmi."), 403
+    text = ((request.get_json(silent=True) or {}).get("text") or "").strip()[:500]
+    if not text:
+        return jsonify(error="Isi pesan kosong."), 400
+    if not rl(db, "offpost:" + u.player_id, 30, 600):
+        return jsonify(error="Terlalu sering mengirim. Tunggu sebentar."), 429
+    pids = [p_ for (p_,) in db.query(User.player_id).filter(User.player_id != OFFICIAL) if p_ not in _cache["banned"]]
+    tag = "[[role:%s]]" % role
+    db.add_all([Message(sender=OFFICIAL, to_id=p_, kind="text", body=enc(tag + text)) for p_ in pids])
+    audit(db, u, "official_post", "%d pengguna" % len(pids), text)
+    db.commit()
+    return jsonify(sent=len(pids))
+
+
 @app.post("/api/admin/announce")
 @staff_only
 def adm_announce(db, u):
@@ -1561,7 +1632,8 @@ def adm_announce(db, u):
     if not text:
         return jsonify(error="Isi pengumuman kosong."), 400
     pids = [p for (p,) in db.query(User.player_id).filter(User.player_id != OFFICIAL) if p not in _cache["banned"]]
-    db.add_all([Message(sender=OFFICIAL, to_id=p, kind="text", body=enc(text)) for p in pids])
+    tag = ("[[role:%s]]" % role_of(u)) if role_of(u) else ""
+    db.add_all([Message(sender=OFFICIAL, to_id=p, kind="text", body=enc(tag + text)) for p in pids])
     audit(db, u, "announce", "%d pengguna" % len(pids), text)
     db.commit()
     return jsonify(sent=len(pids))

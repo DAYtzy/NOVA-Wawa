@@ -927,3 +927,21 @@ select{appearance:none;-webkit-appearance:none;min-height:46px;padding:.55rem 2.
 .cpk-row input{flex:1;min-height:40px;padding:.4rem .6rem;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--ink);font:inherit}
 .cpk-btn{min-height:40px;padding:.4rem .9rem;border-radius:10px;border:0;background:var(--red);color:#fff;font-weight:700;cursor:pointer}
 .cpk-cancel{background:var(--y);color:var(--ink)}
+
+/* ----- pesan resmi dari owner/mod/CC: identitas peran (nama, title, foto) ----- */
+.bub.official{max-width:88%}
+.oidn{display:flex;align-items:center;gap:.6rem;margin-bottom:.35rem;width:100%}
+.oidn .av{width:40px;height:40px;font-size:1rem;flex:none}
+.oinfo{display:grid;min-width:0;line-height:1.25}
+.oinfo b{font-size:.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oinfo small{color:var(--mut);font-size:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ident-row{display:grid;grid-template-columns:48px 1fr;gap:.6rem;align-items:start;padding:.6rem 0;border-top:1px solid var(--bd)}
+.ident-row .av{width:48px;height:48px;font-size:1.1rem}
+.ident-info{display:grid;gap:.4rem;min-width:0}
+.ident-info input{min-width:0;width:100%}
+.ident-info .pill,.ident-info .btn{justify-self:start}
+/* mata: tampilkan/sembunyikan sandi */
+.pw-wrap{position:relative;display:block}
+.pw-wrap input{width:100%;padding-right:3rem}
+.pw-eye{position:absolute;right:.25rem;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:40px;height:40px;padding:0;background:none;border:0;cursor:pointer;color:var(--mut)}
+.pw-eye .ic{width:1.3rem;height:1.3rem}
