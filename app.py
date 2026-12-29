@@ -2361,6 +2361,32 @@ def room_rename(db, u, rid):
     return jsonify(ok=True)
 
 
+@app.post("/api/rooms/<int:rid>/edit")
+@authed
+def room_edit(db, u, rid):
+    """Dipakai web untuk ganti nama, deskripsi, dan foto grup/saluran. Hanya pemilik. Field yang tidak dikirim tidak diubah."""
+    r, err = own_room(db, u, rid)
+    if err:
+        return err
+    d = request.get_json(silent=True) or {}
+    if "name" in d:
+        name = clean(d.get("name"), 60)
+        if not name:
+            return jsonify(error="Nama wajib diisi."), 400
+        r.name = name
+    if "about" in d:
+        r.about = clean(d.get("about"), 200)
+    if "avatar" in d:
+        a = d.get("avatar") or ""
+        if a and not safe_data_url(a, 100000):
+            return jsonify(error="Gambar tidak valid atau terlalu besar."), 400
+        x = db.get(RoomExt, rid) or RoomExt(room_id=rid)
+        x.avatar = a
+        db.add(x)
+    db.commit()
+    return jsonify(ok=True)
+
+
 @app.post("/api/rooms/<int:rid>/avatar")
 @authed
 def room_avatar(db, u, rid):
