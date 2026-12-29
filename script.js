@@ -223,7 +223,9 @@ async function initDashboard() {
       const row = mk("div", null, "dlg-b"), no = mk("button", cancel || "Batal", "btn ghost"), yes = mk("button", ok, "btn");
       no.type = "button"; yes.type = "submit"; if (ok === null) { no.textContent = cancel || "Tutup"; row.append(no); } else row.append(no, yes); form.append(row);
       box.append(form); back.append(box); document.body.append(back);
-      const done = (v) => { document.removeEventListener("keydown", onKey, true); back.remove(); if (prev && prev.focus) prev.focus(); resolve(v); };
+      const vv = window.visualViewport, fitVV = () => { if (!vv) return; back.style.top = vv.offsetTop + "px"; back.style.height = vv.height + "px"; back.style.setProperty("--vvh", vv.height + "px"); };  // saat keyboard HP muncul, dialog tetap di area yang terlihat
+      fitVV(); if (vv) { vv.addEventListener("resize", fitVV); vv.addEventListener("scroll", fitVV); }
+      const done = (v) => { document.removeEventListener("keydown", onKey, true); if (vv) { vv.removeEventListener("resize", fitVV); vv.removeEventListener("scroll", fitVV); } back.remove(); if (prev && prev.focus) prev.focus(); resolve(v); };
       const onKey = (e) => {
         if (e.key === "Escape") { e.preventDefault(); done(null); }
         if (e.key === "Tab") {
