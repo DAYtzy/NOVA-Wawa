@@ -2621,9 +2621,11 @@ async function initDashboard() {
     const close = () => { document.removeEventListener("keydown", onKey, true); back.remove(); if (prev && prev.focus) prev.focus(); };
     const onKey = (e) => { if (e.key === "Escape" && !document.querySelector(".rinfo ~ .mv")) { e.preventDefault(); close(); } };
     document.addEventListener("keydown", onKey, true); x.onclick = close;
+    const renameRoom = async () => { const f = await dialog({ title: "Ubah " + jenis, fields: [{ name: "name", label: "Nama " + jenis, value: r.name, max: 60, required: true }, { name: "about", label: "Deskripsi (opsional)", value: r.about || "", max: 200 }], ok: "Simpan" }); if (f) { await editRoom(r, { name: f.name, about: f.about }); close(); roomInfo(roomOf(chat) || r); } };  // dipakai tab Pengaturan dan tombol Edit nama & bio
     const hero = mk("div", null, "rhero"); const h2 = mk("h2", r.name); if (r.bdg) h2.append(ic("seal", "seal " + r.bdg), mk("i", RB[r.bdg], "own"));
     hero.append(chAv(r.kind, r.avatar, r.name), h2, mk("small", jenis[0].toUpperCase() + jenis.slice(1) + " · " + r.count + (grp ? " anggota" : " pengikut")));
     if (r.about) hero.append(mk("p", r.about, "rabout"));
+    if (canEdit) { const eb = mk("button", "✎ Edit nama & bio", "btn ghost"); eb.type = "button"; eb.onclick = renameRoom; hero.append(eb); }
     const qa = mk("div", null, "rqa"), qbtn = (icon, label, fn) => { const b = mk("button", null, "qa"); b.type = "button"; b.append(ic(icon), mk("span", label)); b.onclick = fn; qa.append(b); return b; };
     qbtn("search", "Cari", () => { close(); chatSearch(); });
     const mb = qbtn("mic", st.mutes.has(chat) ? "Aktifkan" : "Bisukan", async () => { await toggleMute(chat); mb.lastChild.textContent = st.mutes.has(chat) ? "Aktifkan" : "Bisukan"; });
@@ -2663,7 +2665,7 @@ async function initDashboard() {
     tabs.set = () => {
       const col = mk("div", null, "rset"), add = (label, fn, danger) => { const b = mk("button", label, danger ? "danger" : ""); b.type = "button"; b.onclick = fn; col.append(b); };
       if (canEdit) {
-        add("Ganti nama dan deskripsi", async () => { const f = await dialog({ title: "Ubah " + jenis, fields: [{ name: "name", label: "Nama " + jenis, value: r.name, max: 60, required: true }, { name: "about", label: "Deskripsi (opsional)", value: r.about || "", max: 200 }], ok: "Simpan" }); if (f) { await editRoom(r, { name: f.name, about: f.about }); close(); roomInfo(roomOf(chat) || r); } });
+        add("Ganti nama dan deskripsi", renameRoom);
         add("Ganti foto " + jenis, async () => { const img = await pick(160, 0.75, 55000); await editRoom(r, { avatar: img }, "Foto diperbarui"); close(); roomInfo(roomOf(chat) || r); });
         if (r.avatar) add("Hapus foto " + jenis, async () => { await editRoom(r, { avatar: "" }, "Foto dihapus"); close(); roomInfo(roomOf(chat) || r); });
         add("Tautan undangan", () => inviteMenu(r));
