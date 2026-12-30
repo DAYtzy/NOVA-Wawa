@@ -2776,7 +2776,7 @@ async function initDashboard() {
       sv.onclick = async () => { try { const r = await api("/admin/identity", { method: "POST", body: JSON.stringify({ role, name: nm.value.trim(), title: tt.value.trim(), avatar: foto }) }); IDENT = r.ident || IDENT; toast("Identitas " + ROLE_DEF[role] + " tersimpan"); } catch (e) { toast(e.message); } };
       info.append(nm, tt, pk, sv); row.append(prev, info); box.append(row);
     }
-    $("#admin").append(box);
+    $("#admin").prepend(box);  // paling atas Panel Owner supaya langsung terlihat
   }
   async function loadAdmin() {
     if (me.owner) buildIdentBox();
