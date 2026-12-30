@@ -1606,25 +1606,6 @@ def adm_identity(db, u):
     return jsonify(ident=data)
 
 
-@app.post("/api/official/post")
-@authed
-def official_post(db, u):
-    role = role_of(u)
-    if not role:
-        return jsonify(error="Hanya owner, mod, atau CC yang bisa mengirim pesan ke akun resmi."), 403
-    text = ((request.get_json(silent=True) or {}).get("text") or "").strip()[:500]
-    if not text:
-        return jsonify(error="Isi pesan kosong."), 400
-    if not rl(db, "offpost:" + u.player_id, 30, 600):
-        return jsonify(error="Terlalu sering mengirim. Tunggu sebentar."), 429
-    pids = [p_ for (p_,) in db.query(User.player_id).filter(User.player_id != OFFICIAL) if p_ not in _cache["banned"]]
-    tag = "[[role:%s]]" % role
-    db.add_all([Message(sender=OFFICIAL, to_id=p_, kind="text", body=enc(tag + text)) for p_ in pids])
-    audit(db, u, "official_post", "%d pengguna" % len(pids), text)
-    db.commit()
-    return jsonify(sent=len(pids))
-
-
 @app.post("/api/admin/announce")
 @staff_only
 def adm_announce(db, u):

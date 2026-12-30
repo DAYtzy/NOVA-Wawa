@@ -2,9 +2,7 @@ const $ = (s) => document.querySelector(s);
 const getToken = () => localStorage.getItem("nova_token");
 (() => { const m = /^#join=([\w-]{6,16})$/.exec(location.hash); if (m) try { localStorage.setItem("nova_join", m[1]); } catch {} })();  // tautan undangan: simpan dulu, belum tentu sudah login
 
-const ED = { on: false, draft: null, save: null };
 async function api(path, opts = {}) {
-  if (ED.on && path === "/theme" && opts && opts.method === "POST" && ED.save) return ED.save();
   return apiLive(path, opts);
 }
 async function apiLive(path, opts = {}) {
@@ -308,13 +306,13 @@ async function initDashboard() {
   });
   const pick = (max, q, lim) => new Promise((res) => { const f = $("#pick"); f.value = ""; f.onchange = () => f.files[0] && resize(f.files[0], max, q, lim).then(res); f.click(); });
 
-  const SCREENS = ["home", "upd", "calls", "profile", "room", "explore", "admin", "pusat", "musik", "edit"];
-  const loaders = { upd: () => { loadStories(); loadRooms(); }, calls: loadCalls, explore: loadRooms, pusat: () => loadPusat(), musik: () => drawOwnInline(), edit: () => { edBuild(); edRenderPreview(); }, profile: () => refreshPush(), admin: () => { $("#abanner").value = me.announce || ""; loadAdmin(); } };
-  const TITLES = { home: "NOVA WAWA", upd: "Pembaruan", calls: "Panggilan", profile: "Profil", explore: "Cari Saluran", admin: "Panel Owner", pusat: "Pusat lagu", musik: "Musik", edit: "Edit tampilan" };
+  const SCREENS = ["home", "upd", "calls", "profile", "room", "explore", "admin", "pusat", "musik"];
+  const loaders = { upd: () => { loadStories(); loadRooms(); }, calls: loadCalls, explore: loadRooms, pusat: () => loadPusat(), musik: () => drawOwnInline(), profile: () => refreshPush(), admin: () => { $("#abanner").value = me.announce || ""; loadAdmin(); } };
+  const TITLES = { home: "NOVA WAWA", upd: "Pembaruan", calls: "Panggilan", profile: "Profil", explore: "Cari Saluran", admin: "Panel Owner", pusat: "Pusat lagu", musik: "Musik" };
   function show(id) {
     const wide = matchMedia("(min-width:900px)").matches;  // komputer: daftar chat tetap terlihat di kiri saat chat dibuka di kanan
     const prevId = st.screen;
-    st.screen = id; document.documentElement.dataset.screen = id; ED.on = id === "edit"; if (id !== "room" && id !== "explore" && id !== "admin" && id !== "pusat") st.tab = id;
+    st.screen = id; document.documentElement.dataset.screen = id; if (id !== "room" && id !== "explore" && id !== "admin" && id !== "pusat") st.tab = id;
     const base = wide && id === "room" ? st.tab : id;
     SCREENS.forEach((s) => ($("#" + s).hidden = s !== id && !(wide && id === "room" && s === st.tab)));
     if (TITLES[id]) {
@@ -629,7 +627,7 @@ async function initDashboard() {
     $("#rid").className = ""; $("#rid").textContent = r ? (r.kind === "group" ? "Grup" : "Saluran · " + r.count + " pengikut") : p;
     roomSub(); $("#tray").hidden = true;
     $("#savebtn").hidden = !!r || saved(p) || p === OFFICIAL; $("#morebtn").hidden = p === OFFICIAL; $("#vbtn").hidden = $("#abtn").hidden = !!r || p === OFFICIAL;
-    $("#form").hidden = (!!r && r.kind === "channel" && r.owner !== me.player_id) || (p === OFFICIAL && !(me.owner || me.mod || me.cc));
+    $("#form").hidden = (!!r && r.kind === "channel" && r.owner !== me.player_id) || p === OFFICIAL;
     $("#msgs").replaceChildren(); show("room");
     document.querySelectorAll(".pinbar,.msearch").forEach((x) => x.remove()); st.pin = null;
     (await api("/history?peer=" + encodeURIComponent(p))).messages.forEach(addMsg);
@@ -644,7 +642,6 @@ async function initDashboard() {
     const v = $("#text").value.trim();
     if (!v || !st.cur) return;
     $("#text").value = ""; upd();
-    if (st.cur === OFFICIAL) { try { const r = await api("/official/post", { method: "POST", body: JSON.stringify({ text: v }) }); toast("Terkirim ke " + r.sent + " pengguna"); open(OFFICIAL); } catch (err) { $("#text").value = v; toast(err.message); } return; }
     const rp = st.replyTo; clearReply();
     const to = st.cur, el = addMsg({ sender: me.player_id, to, kind: "text", body: v, t: new Date().toISOString(), pending: true, reply: rp ? { id: rp.id, sender: rp.sender, body: rp.body } : undefined });
     try {
@@ -1863,7 +1860,6 @@ async function initDashboard() {
   }
   const deriveAcc2 = (hex) => { try { const [h, s, l] = hex2hsl(hex); return hsl2hex((h + 150) % 360, Math.min(s, 85), Math.min(Math.max(l, 45), 68)); } catch { return "#22d3ee"; } };
   function applyTheme(id, acc, acc2) {
-    if (ED.on) { edSetDraftTheme(id, acc, acc2); return; }
     return applyThemeLive(id, acc, acc2);
   }
   function applyThemeLive(id, acc, acc2) {
@@ -1877,7 +1873,6 @@ async function initDashboard() {
       localStorage.removeItem("nova_theme_acc"); localStorage.removeItem("nova_theme_acc2");
     }
     localStorage.setItem("nova_theme", id === "violet" ? "" : id);
-    $("#thmsub").textContent = id === "custom" ? "Custom" : (THEMES.find((x) => x.id === id) || {}).name || "Klasik";
   }
   function applyFont(stack) {
     scheduleThemeSave();
@@ -1917,13 +1912,11 @@ async function initDashboard() {
     ind._x = newX; ind._w = newW;
   }
   function applyNavStyle(id) {
-    if (ED.on) { ED.draft.nav = id; edRenderPreview(); return; }
     return applyNavStyleLive(id);
   }
   function applyNavStyleLive(id) {
     if (id === "glass") document.documentElement.setAttribute("data-nav", "glass"); else document.documentElement.removeAttribute("data-nav");
     localStorage.setItem("nova_navstyle", id === "classic" ? "" : id);
-    $("#navsub").textContent = (NAVSTYLES.find((x) => x.id === id) || {}).name || "Klasik";
     requestAnimationFrame(moveNavInd);
   }
   function renderNavInline() {
@@ -1937,289 +1930,7 @@ async function initDashboard() {
     });
     host.append(mk("p", "Bentuk bar navigasi di bawah layar. Liquid Glass meniru efek kaca cair iOS 26.", "dlg-d"), list);
   }
-  // ---- Edit tampilan (gaya editor): pratinjau, panel kategori, Ukuran, dan Kurva ----
-  const edRead = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
-  let edCat = "tema";
-  const ED_CATS = {
-    tema: () => THEMES.map((t) => ({ label: t.name, dot: t.c1, run: () => applyTheme(t.id, "", "") })),
-    chat: () => [
-      { label: "Default", run: () => setItem(ITEM_DEFAULT) },
-      { label: "Lembut", run: () => setItem({ bg: "", r: 16, bw: 1, bdc: "", sh: 12 }) },
-      { label: "Tegas", run: () => setItem({ bg: "", r: 4, bw: 2, bdc: "#2f3437", sh: 0 }) },
-      { label: "Bulat", run: () => setItem({ bg: "", r: 28, bw: 0, bdc: "", sh: 20 }) },
-      { label: "Datar", run: () => setItem({ bg: "", r: 8, bw: 0, bdc: "", sh: 0 }) },
-    ],
-    navigasi: () => NAVSTYLES.map((n) => ({ label: n.name, run: () => applyNavStyle(n.id) })),
-    animasi: () => [
-      { label: "Tanpa animasi", run: () => setAnim({ anim: "none", speed: 100 }) },
-      { label: "Fade", run: () => setAnim({ anim: "fade", speed: 100 }) },
-      { label: "Pop", run: () => setAnim({ anim: "pop", speed: 100 }) },
-      { label: "Slide", run: () => setAnim({ anim: "slide", speed: 100 }) },
-      { label: "Float", run: () => setAnim({ anim: "float", speed: 100 }) },
-    ],
-    latar: () => [
-      { label: "Tanpa latar", run: () => setBg({ type: "none", opacity: 100, blur: 0 }) },
-      { label: "Foto / video", run: () => { $("#edit-bg").hidden = false; } },
-    ],
-  };
-  function refreshEditPreview() { edRenderPreview(); }
-  function edPanel(name) {
-    $("#ed-size-p").hidden = name !== "size";
-    $("#ed-curve-p").hidden = name !== "curve";
-    $("#ed-grid").hidden = !!name;
-    $("#ed-adv").hidden = !!name;
-    if (name === "size") edBuildSize();
-    if (name === "curve") edBuildCurve();
-  }
-  function edShowCat(cat) {
-    edCat = cat; edPanel(null);
-    document.querySelectorAll("#ed-sheet .ed-cat").forEach((b) => b.classList.toggle("on", b.dataset.cat === cat));
-    $("#edit-theme").hidden = cat !== "tema";
-    $("#edit-bg").hidden = true;
-    $("#edit-nav").hidden = true;
-    const grid = $("#ed-grid"); grid.replaceChildren();
-    ED_CATS[cat]().forEach((opt) => {
-      const b = mk("button", opt.label, "ed-opt"); b.type = "button";
-      if (opt.dot) b.style.setProperty("--dot", opt.dot);
-      b.onclick = () => { edPush(); opt.run(); refreshEditPreview(); };
-      grid.append(b);
-    });
-  }
-  function edOpen(open) {
-    $("#ed-sheet").hidden = !open;
-    $("#ed-plus").hidden = !!open;
-    if (open) edShowCat(edCat);
-  }
-  function edBuildSize() {
-    const host = $("#ed-size-p"); if (host.childElementCount) return;
-    const rng = (label, min, max, val, onChange) => {
-      const w = mk("label", null, "ed-rng"), s = mk("span", label), v = mk("b", String(val));
-      const r = document.createElement("input"); r.type = "range"; r.min = String(min); r.max = String(max); r.step = "1"; r.value = String(val);
-      r.addEventListener("pointerdown", () => edPush());
-      r.oninput = () => { v.textContent = r.value; onChange(Number(r.value)); };
-      w.append(s, r, v); return w;
-    };
-    const fs = ED.draft ? ED.draft.fs : 17;
-    const cur = (ED.draft && ED.draft.item) || {};
-    host.append(
-      rng("Ukuran teks (px)", 15, 20, fs, (v) => { ED.draft.fs = v; edRenderPreview(); }),
-      rng("Sudut kartu chat", 0, 28, cur.r == null ? 14 : cur.r, (v) => { ED.draft.item = { ...ED.draft.item, r: v }; edRenderPreview(); })
-    );
-  }
-  function edCurveNow() {
-    const m = /cubic-bezier\(([^)]+)\)/.exec((ED.draft && ED.draft.ease) || "");
-    const v = m ? m[1].split(",").map((s) => parseFloat(s)) : [0.25, 0.1, 0.25, 1];
-    return v.length === 4 && v.every((n) => !isNaN(n)) ? v : [0.25, 0.1, 0.25, 1];
-  }
-  function edBuildCurve() {
-    const host = $("#ed-curve-p"); if (host.childElementCount) return;
-    const NS = "http://www.w3.org/2000/svg";
-    const el = (t, a) => { const e = document.createElementNS(NS, t); Object.entries(a).forEach(([k, v]) => e.setAttribute(k, String(v))); return e; };
-    const svg = el("svg", { viewBox: "0 -110 200 380", class: "ed-curve-svg" });
-    const l1 = el("line", { class: "ed-cline" }), l2 = el("line", { class: "ed-cline" });
-    const path = el("path", { class: "ed-cpath" });
-    const h1 = el("circle", { r: 9, class: "ed-handle" }), h2 = el("circle", { r: 9, class: "ed-handle" });
-    svg.append(el("rect", { x: 10, y: 10, width: 180, height: 180, class: "ed-frame" }), l1, l2, path, h1, h2);
-    const out = mk("p", "", "hint");
-    let [x1, y1, x2, y2] = edCurveNow();
-    const X = (x) => 10 + 180 * x, Y = (y) => 190 - 180 * y;
-    const draw = () => {
-      h1.setAttribute("cx", X(x1)); h1.setAttribute("cy", Y(y1)); h2.setAttribute("cx", X(x2)); h2.setAttribute("cy", Y(y2));
-      l1.setAttribute("x1", 10); l1.setAttribute("y1", 190); l1.setAttribute("x2", X(x1)); l1.setAttribute("y2", Y(y1));
-      l2.setAttribute("x1", 190); l2.setAttribute("y1", 10); l2.setAttribute("x2", X(x2)); l2.setAttribute("y2", Y(y2));
-      path.setAttribute("d", "M10 190 C" + X(x1) + " " + Y(y1) + " " + X(x2) + " " + Y(y2) + " 190 10");
-      const css = "cubic-bezier(" + [x1, y1, x2, y2].map((n) => n.toFixed(2)).join(", ") + ")";
-      ED.draft.ease = css; edRenderPreview();
-      out.textContent = css;
-    };
-    let drag = 0;
-    const pt = (e) => {
-      const r = svg.getBoundingClientRect();
-      const xv = (e.clientX - r.left) * 200 / r.width, yv = -110 + (e.clientY - r.top) * 380 / r.height;
-      return [Math.min(1, Math.max(0, (xv - 10) / 180)), Math.min(1.6, Math.max(-0.4, (190 - yv) / 180))];
-    };
-    h1.addEventListener("pointerdown", (e) => { drag = 1; svg.setPointerCapture(e.pointerId); });
-    h2.addEventListener("pointerdown", (e) => { drag = 2; svg.setPointerCapture(e.pointerId); });
-    svg.addEventListener("pointermove", (e) => { if (!drag) return; const [x, y] = pt(e); if (drag === 1) { x1 = x; y1 = y; } else { x2 = x; y2 = y; } draw(); });
-    const stop = () => { drag = 0; };
-    svg.addEventListener("pointerup", stop); svg.addEventListener("pointercancel", stop);
-    svg.style.touchAction = "none";
-    const presets = [["Linear", [0, 0, 1, 1]], ["Lembut", [0.25, 0.1, 0.25, 1]], ["Masuk", [0.42, 0, 1, 1]], ["Keluar", [0, 0, 0.58, 1]], ["Pantul", [0.34, 1.56, 0.64, 1]]];
-    const chips = mk("div", null, "chips");
-    presets.forEach(([n, v]) => { const b = mk("button", n, "chip"); b.type = "button"; b.onclick = () => { [x1, y1, x2, y2] = v; draw(); }; chips.append(b); });
-    host.append(svg, chips, out);
-    draw();
-  }
-  let edUndo = [], edRedo = [], edTimer = 0;
-  function edDefaults() { return { theme: "krem", acc: "", acc2: "", bg: { type: "none" }, anim: { anim: "none", speed: 100 }, item: JSON.parse(JSON.stringify(ITEM_DEFAULT)), nav: "classic", fs: 17, ease: "" }; }
-  function edLive() {
-    const g = (k) => localStorage.getItem(k);
-    return { theme: g("nova_theme") === null ? "krem" : (g("nova_theme") || "violet"), acc: g("nova_theme_acc") || "", acc2: g("nova_theme_acc2") || "", bg: edRead("nova_th_bg", { type: "none" }), anim: edRead("nova_th_anim", { anim: "none", speed: 100 }), item: edRead("nova_th_item", JSON.parse(JSON.stringify(ITEM_DEFAULT))), nav: g("nova_navstyle") || "classic", fs: Number(g("nova_fs_px")) || 17, ease: g("nova_ease") || "" };
-  }
-  function edSetDraftTheme(id, acc, acc2) { ED.draft.theme = id; ED.draft.acc = id === "custom" ? (acc || "") : ""; ED.draft.acc2 = id === "custom" ? (acc2 || "") : ""; edRenderPreview(); }
-  function edThemeVars(id) {
-    const root = document.documentElement, prev = root.getAttribute("data-theme");
-    if (id === "violet") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", id);
-    const cs = getComputedStyle(root), out = {};
-    ["--bg", "--card", "--card-ink", "--ink", "--mut", "--y", "--red", "--grn", "--blue", "--bd", "--shadow"].forEach((k) => { const v = cs.getPropertyValue(k).trim(); if (v) out[k] = v; });
-    if (prev == null) root.removeAttribute("data-theme"); else root.setAttribute("data-theme", prev);
-    return out;
-  }
-  function edRenderPreview() {
-    const d = ED.draft, ab = $("#ed-artboard"), pv = $("#ed-preview");
-    if (!d || !ab || !pv) return;
-    Object.entries(edThemeVars(d.theme)).forEach(([k, v]) => pv.style.setProperty(k, v));
-    ab.style.fontSize = (d.fs || 17) + "px";
-    pv.style.setProperty("--anim-ease", d.ease || "ease");
-    const it = d.item || ITEM_DEFAULT;
-    pv.style.setProperty("--pv-r", (it.r == null ? 14 : it.r) + "px");
-    pv.style.setProperty("--pv-bw", (it.bw == null ? 1 : it.bw) + "px");
-    pv.style.setProperty("--pv-bc", it.bdc || "var(--bd)");
-    pv.classList.toggle("glass", d.nav === "glass");
-    const b = d.bg || { type: "none" };
-    ab.classList.toggle("ed-has-bg", b.type === "image" || b.type === "video");
-    ab.dataset.anim = d.anim && d.anim.anim ? d.anim.anim : "none";
-    let bgl = ab.querySelector(".ed-bgl");
-    if (!bgl) { bgl = document.createElement("div"); bgl.className = "ed-bgl"; ab.insertBefore(bgl, ab.firstChild); }
-    bgl.replaceChildren();
-    bgl.style.backgroundImage = b.type === "image" && b.url ? 'url("' + b.url + '")' : "";
-    bgl.style.opacity = b.opacity != null ? String(b.opacity / 100) : "1";
-    bgl.style.filter = b.blur ? "blur(" + b.blur + "px)" : "";
-    if (b.type === "video" && b.url) { const v = document.createElement("video"); v.src = b.url; v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; bgl.append(v); }
-    const ak = JSON.stringify(d.anim || {});
-    if (ab.dataset.animKey !== ak) { ab.dataset.animKey = ak; pv.classList.remove("ed-play"); void pv.offsetWidth; pv.classList.add("ed-play"); }
-  }
-  function edSnap() { return JSON.parse(JSON.stringify(ED.draft)); }
-  function edPush() { edUndo.push(edSnap()); if (edUndo.length > 50) edUndo.shift(); edRedo = []; }
-  function edRestore(s) { ED.draft = JSON.parse(JSON.stringify(s)); edRenderPreview(); }
-  function edUndoNow() { if (!edUndo.length) return toast("Tidak ada yang bisa dibatalkan."); edRedo.push(edSnap()); edRestore(edUndo.pop()); }
-  function edRedoNow() { if (!edRedo.length) return toast("Tidak ada yang bisa diulangi."); edUndo.push(edSnap()); edRestore(edRedo.pop()); }
-  function edPlay() {
-    const pv = $("#ed-preview"), tl = $("#ed-time"), track = document.querySelector("#edit .ed-track");
-    pv.classList.remove("ed-play"); void pv.offsetWidth; pv.classList.add("ed-play");
-    track.classList.remove("on"); void track.offsetWidth; track.classList.add("on");
-    clearInterval(edTimer); let t = 0; tl.textContent = "00:00:00";
-    edTimer = setInterval(() => { t += 0.1; tl.textContent = "00:00:" + String(Math.min(Math.floor(t), 59)).padStart(2, "0"); if (t >= 1.5) clearInterval(edTimer); }, 100);
-  }
-  async function edSave() {
-    const d = ED.draft; if (!d) return { theme: savedTheme };
-    const was = ED.on; ED.on = false;
-    try {
-      applyThemeLive(d.theme, d.acc, d.acc2);
-      applyNavStyleLive(d.nav);
-      if (window.novaSetBg) window.novaSetBg(d.bg);
-      if (window.novaSetAnim) window.novaSetAnim(d.anim);
-      if (window.novaSetItem) window.novaSetItem(d.item);
-      document.documentElement.style.fontSize = d.fs + "px"; localStorage.setItem("nova_fs_px", String(d.fs));
-      if (d.ease) { document.documentElement.style.setProperty("--anim-ease", d.ease); localStorage.setItem("nova_ease", d.ease); }
-      const res = await apiLive("/theme", { method: "POST", body: JSON.stringify(themeSnapshot(d.bg, d.anim, d.item)) });
-      savedTheme = (res && res.theme) || savedTheme;
-      toast("Tampilan tersimpan dan diterapkan.");
-      return res;
-    } catch (e) { toast(e.message || "Gagal menyimpan."); return { theme: savedTheme }; }
-    finally { ED.on = was; }
-  }
-  function edBuild() {
-    if (!ED.draft) ED.draft = edLive();
-    if ($("#ed-grid").dataset.built) return;
-    $("#ed-grid").dataset.built = "1";
-    ED.save = edSave;
-    openThemePicker($("#edit-theme")); openBgEditor($("#edit-bg")); renderNavInline();
-    $("#ed-plus").onclick = () => edOpen(true);
-    $("#ed-size").onclick = () => { edOpen(true); edPanel("size"); };
-    $("#ed-r-size").onclick = () => edPanel("size");
-    $("#ed-r-curve").onclick = () => edPanel("curve");
-    $("#ed-r-close").onclick = () => edOpen(false);
-    $("#ed-undo").onclick = edUndoNow;
-    $("#ed-redo").onclick = edRedoNow;
-    $("#ed-last").onclick = edRedoNow;
-    $("#ed-first").onclick = () => { edPush(); ED.draft = edDefaults(); edRenderPreview(); };
-    $("#ed-play").onclick = edPlay;
-    $("#ed-dup").onclick = () => { localStorage.setItem("nova_ed_copy", JSON.stringify(edSnap())); toast("Pengaturan disalin."); };
-    $("#ed-fit").onclick = () => $("#ed-artboard").classList.toggle("fit");
-    document.querySelectorAll("#ed-sheet .ed-cat").forEach((b) => { b.onclick = () => edShowCat(b.dataset.cat); });
-    $("#ed-save").onclick = () => edSave();
-    edOpen(false);
-    refreshEditPreview();
-  }
-  $("#navbtn").onclick = () => show("edit");
-  if ($("#editbtn")) $("#editbtn").onclick = () => show("edit");
-
-  (() => { const id = localStorage.getItem("nova_navstyle") || "classic"; $("#navsub").textContent = (NAVSTYLES.find((x) => x.id === id) || {}).name || "Klasik"; })();
   window.addEventListener("resize", moveNavInd);
-  function openThemePicker(host) {
-    if (host && host.childElementCount) return;
-    const _th = localStorage.getItem("nova_theme"); const cur = _th === null ? "krem" : (_th || "violet");
-    const back = mk("div", null, "dlg-back"), box = mk("div", null, "dlg"); if (host) back.classList.add("inline");
-    box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", "thm-t");
-    const h = mk("h2", "Pilih tema"); h.id = "thm-t"; box.append(h);
-    box.append(mk("p", "Ubah tampilan NOVA WAWA sesuai selera. Tersimpan di perangkat ini.", "dlg-d"));
-    const grid = mk("div", null, "theme-grid");
-    const markSel = (btn) => grid.querySelectorAll(".theme-sw").forEach((x) => x.classList.toggle("sel", x === btn));
-    THEMES.forEach((t) => {
-      const b = mk("button", null, "theme-sw" + (cur === t.id ? " sel" : "")); b.type = "button";
-      const dot = mk("div", null, "tsw-dot"); dot.style.background = t.bg;
-      const i1 = document.createElement("i"), i2 = document.createElement("i"); i1.style.background = t.c1; i2.style.background = t.c2;
-      dot.append(i1, i2); b.append(dot, mk("span", t.name));
-      b.onclick = () => { applyTheme(t.id); markSel(b); };
-      grid.append(b);
-    });
-    const cb = mk("button", null, "theme-sw" + (cur === "custom" ? " sel" : "")); cb.type = "button";
-    const cdot = mk("div", "+", "tsw-dot tsw-cus");
-    cb.append(cdot, mk("span", "Custom"));
-    cb.onclick = () => {
-      const inp = document.createElement("input"); inp.type = "color"; inp.value = localStorage.getItem("nova_theme_acc") || "#8b5cf6";
-      inp.style.cssText = "position:fixed;opacity:0;pointer-events:none;left:-99px"; document.body.append(inp);
-      inp.addEventListener("input", () => { applyTheme("custom", inp.value, deriveAcc2(inp.value)); markSel(cb); });
-      inp.addEventListener("change", () => inp.remove());
-      inp.click();
-    };
-    grid.append(cb);
-    box.append(grid);
-
-    box.append(mk("p", "Font tulisan", "dlg-d"));
-    const fontRow = mk("div", null, "chips");
-    const curFont = localStorage.getItem("nova_theme_font") || "";
-    const markFont = (btn) => fontRow.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === btn));
-    FONTS.forEach((f) => {
-      const fb = mk("button", f.name); fb.type = "button"; fb.style.fontFamily = f.stack;
-      if (curFont === f.stack || (!curFont && !f.id)) fb.classList.add("on");
-      fb.onclick = () => { applyFont(f.id ? f.stack : ""); markFont(fb); };
-      fontRow.append(fb);
-    });
-    box.append(fontRow);
-
-    box.append(mk("p", "Warna teks", "dlg-d"));
-    const inkRow = mk("div", null, "chips");
-    const curInk = localStorage.getItem("nova_theme_ink") || "";
-    const inkDefault = mk("button", "Ikut tema"); inkDefault.type = "button";
-    if (!curInk) inkDefault.classList.add("on");
-    inkDefault.onclick = () => { applyInk(""); inkRow.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === inkDefault)); };
-    const inkPick = mk("button", "Pilih warna…"); inkPick.type = "button";
-    if (curInk) { inkPick.classList.add("on"); inkPick.style.color = curInk; }
-    inkPick.onclick = () => {
-      const inp = document.createElement("input"); inp.type = "color"; inp.value = curInk || "#111111";
-      inp.style.cssText = "position:fixed;opacity:0;pointer-events:none;left:-99px"; document.body.append(inp);
-      inp.addEventListener("input", () => {
-        applyInk(inp.value); inkPick.style.color = inp.value;
-        inkRow.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === inkPick));
-      });
-      inp.addEventListener("change", () => inp.remove());
-      inp.click();
-    };
-    inkRow.append(inkDefault, inkPick);
-    box.append(inkRow);
-
-    const row = mk("div", null, "dlg-b"), ok = mk("button", "Selesai", "btn"); ok.type = "button";
-    row.append(ok); box.append(row);
-    back.append(box); (host || document.body).append(back);
-    const done = () => { document.removeEventListener("keydown", onKey, true); if (!host) back.remove(); };
-    const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); done(); } };
-    document.addEventListener("keydown", onKey, true);
-    ok.onclick = done;
-    back.addEventListener("pointerdown", (e) => { if (e.target === back) done(); });
-    ok.focus();
-  }
   // ---------- tema pribadi per akun (latar, animasi, baris chat) ----------
   let savedTheme = null, themeLoading = false, themeSaveTimer = null, themeLoaded = false;
   const TH_LIMIT = { image: 5 * 1024 * 1024, video: 10 * 1024 * 1024 };
@@ -2228,9 +1939,9 @@ async function initDashboard() {
   const FONT_STACK = {};
   FONTS.forEach((f) => { FONT_STACK[f.id] = f.stack; });
   const readLS = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || "null") || d; } catch { return d; } };
-  const setBg = (b) => { if (ED.on) { ED.draft.bg = b; edRenderPreview(); return; } if (window.novaSetBg) window.novaSetBg(b); };
-  const setAnim = (a) => { if (ED.on) { ED.draft.anim = a; edRenderPreview(); return; } if (window.novaSetAnim) window.novaSetAnim(a); };
-  const setItem = (it) => { if (ED.on) { ED.draft.item = it; edRenderPreview(); return; } if (window.novaSetItem) window.novaSetItem(it); };
+  const setBg = (b) => { if (window.novaSetBg) window.novaSetBg(b); };
+  const setAnim = (a) => { if (window.novaSetAnim) window.novaSetAnim(a); };
+  const setItem = (it) => { if (window.novaSetItem) window.novaSetItem(it); };
   function themeSnapshot(bg, anim, item) {
     const g = (k) => localStorage.getItem(k), t = g("nova_theme"), fstack = g("nova_theme_font") || "";
     const sv = savedTheme || {};
@@ -2251,7 +1962,7 @@ async function initDashboard() {
     el.textContent = bt + " · " + (TH_ANIMS.find((x) => x[0] === a.anim) || TH_ANIMS[0])[1];
   }
   function scheduleThemeSave() {
-    if (ED.on || themeLoading || !themeLoaded) return;
+    if (themeLoading || !themeLoaded) return;
     clearTimeout(themeSaveTimer);
     themeSaveTimer = setTimeout(async () => {
       try { savedTheme = (await api("/theme", { method: "POST", body: JSON.stringify(themeSnapshot()) })).theme; updateBgSub(); } catch {}
@@ -2282,125 +1993,7 @@ async function initDashboard() {
       v.src = URL.createObjectURL(file);
     });
   }
-  function openBgEditor(host) {
-    if (host && host.childElementCount) return;
-    const start = { bg: readLS("nova_th_bg", { type: "none" }), anim: readLS("nova_th_anim", { anim: "none", speed: 100 }), item: readLS("nova_th_item", ITEM_DEFAULT) };
-    let bg = { ...start.bg }, anim = { ...start.anim }, item = { ...ITEM_DEFAULT, ...start.item }, busy = false;
-    const back = mk("div", null, "dlg-back"), box = mk("div", null, "dlg"); if (host) back.classList.add("inline");
-    box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true");
-    const bgBtn = (label, fn) => { const b = mk("button", label, "btn ghost"); b.type = "button"; b.onclick = fn; return b; };
-    const fImg = document.createElement("input"), fVid = document.createElement("input");
-    fImg.type = "file"; fImg.accept = "image/*"; fVid.type = "file"; fVid.accept = "video/*";
-    fImg.hidden = true; fVid.hidden = true;
-    const status = mk("p", "", "dlg-d");
-    const bRow = mk("div");
-    bRow.style.cssText = "display:flex;gap:.4rem;flex-wrap:wrap";
-    const bImg = bgBtn("Foto", () => fImg.click()), bVid = bgBtn("Video", () => fVid.click());
-    const bNone = bgBtn("Tanpa latar", () => { discardDraft(); bg = { type: "none", opacity: 100, blur: 0 }; setBg(bg); refresh(); });
-    bRow.append(bNone, bImg, bVid, fImg, fVid);
-    const rng = (label, min, max, val, on) => {
-      const wrap = mk("label", label + " ", "dlg-l"), inp = document.createElement("input"), out = mk("span", String(val));
-      inp.type = "range"; inp.min = String(min); inp.max = String(max); inp.value = String(val);
-      out.style.marginLeft = ".4rem";
-      inp.addEventListener("input", () => { out.textContent = inp.value; on(+inp.value); });
-      wrap.append(inp, out);
-      return { wrap, inp };
-    };
-    const colorRow = (label, value, on) => {
-      const wrap = mk("div", label + " ", "dlg-l"), inp = document.createElement("input"), rst = mk("button", "Standar", "btn ghost");
-      inp.type = "color"; inp.value = value || "#888888";
-      rst.type = "button"; rst.style.marginLeft = ".4rem";
-      inp.addEventListener("input", () => on(inp.value));
-      rst.onclick = () => { inp.value = "#888888"; on(""); };
-      wrap.append(inp, rst);
-      return { wrap, inp };
-    };
-    const op = rng("Kepekatan", 10, 100, bg.opacity || 100, (v) => { bg.opacity = v; setBg(bg); });
-    const bl = rng("Blur", 0, 20, bg.blur || 0, (v) => { bg.blur = v; setBg(bg); });
-    const sel = document.createElement("select");
-    TH_ANIMS.forEach(([v, l]) => { const o = document.createElement("option"); o.value = v; o.textContent = l; sel.append(o); });
-    sel.value = anim.anim || "none";
-    sel.onchange = () => { anim.anim = sel.value; setAnim(anim); };
-    const spd = rng("Kecepatan", 50, 200, anim.speed || 100, (v) => { anim.speed = v; setAnim(anim); });
-    const cCard = colorRow("Warna kartu", item.bg, (v) => { item.bg = v; setItem(item); });
-    const cRad = rng("Bentuk sudut", 0, 28, item.r == null ? 14 : item.r, (v) => { item.r = v; setItem(item); });
-    const cBw = rng("Garis tepi", 0, 3, item.bw == null ? 1 : item.bw, (v) => { item.bw = v; setItem(item); });
-    const cBdc = colorRow("Warna garis", item.bdc, (v) => { item.bdc = v; setItem(item); });
-    const cSh = rng("Bayangan", 0, 100, item.sh == null ? 50 : item.sh, (v) => { item.sh = v; setItem(item); });
-    const bSave = mk("button", "Simpan", "btn full"), bReset = mk("button", "Kembalikan standar", "btn full ghost"), bCancel = mk("button", "Batal", "btn full ghost");
-    [bSave, bReset, bCancel].forEach((b) => { b.type = "button"; });
-    const acts = mk("div");
-    acts.style.cssText = "display:grid;gap:.5rem;margin-top:.6rem";
-    acts.append(bSave, bReset, bCancel);
-    box.append(mk("h2", "Latar & animasi"), mk("p", "Hanya kamu yang bisa melihat tampilan ini.", "dlg-d"),
-      mk("p", "Latar", "dlg-l"), bRow, status, op.wrap, bl.wrap,
-      mk("p", "Animasi (juga berlaku untuk baris chat)", "dlg-l"), sel, spd.wrap,
-      mk("p", "Baris chat", "dlg-l"), cCard.wrap, cRad.wrap, cBw.wrap, cBdc.wrap, cSh.wrap,
-      acts);
-    back.append(box);
-    (host || document.body).append(back);
-    function refresh() {
-      [bImg, bVid, bSave].forEach((b) => { b.disabled = busy; });
-      status.textContent = busy ? "Mengunggah..." : bg.type === "video" ? "Latar video dipakai" : bg.type === "image" ? "Latar foto dipakai" : "Tanpa latar";
-    }
-    function discardDraft() {
-      if (bg.public_id && bg.public_id !== (start.bg.public_id || "")) {
-        api("/theme/discard", { method: "POST", body: JSON.stringify({ public_id: bg.public_id, kind: bg.type }) }).catch(() => {});
-      }
-    }
-    function revert() {
-      if (busy) return;
-      discardDraft();
-      setBg(start.bg); setAnim(start.anim); setItem(start.item);
-      if (!host) back.remove();
-    }
-    async function pickFile(file, kind) {
-      if (file.size > TH_LIMIT[kind]) return toast(kind === "video" ? "Video maksimal 10 MB." : "Foto maksimal 5 MB.");
-      if (kind === "video" && !(await videoUnder15(file))) return toast("Video maksimal 15 detik.");
-      busy = true; refresh();
-      try {
-        const sg = await api("/theme/sign", { method: "POST", body: JSON.stringify({ kind }) });
-        const fd = new FormData();
-        fd.append("file", file);
-        Object.entries(sg.fields).forEach(([k, v]) => fd.append(k, v));
-        const up = await (await fetch(sg.upload_url, { method: "POST", body: fd })).json();
-        if (!up.secure_url) throw new Error("Upload gagal, coba lagi.");
-        discardDraft();
-        bg = { type: kind, url: up.secure_url, public_id: up.public_id || sg.public_id, opacity: bg.opacity || 100, blur: bg.blur || 0 };
-        setBg(bg);
-      } catch (e) { toast(e.message || "Upload gagal."); }
-      finally { busy = false; refresh(); }
-    }
-    fImg.onchange = () => { const f = fImg.files[0]; fImg.value = ""; if (f) pickFile(f, "image"); };
-    fVid.onchange = () => { const f = fVid.files[0]; fVid.value = ""; if (f) pickFile(f, "video"); };
-    bReset.onclick = () => {
-      bg = { type: "none", opacity: 100, blur: 0 }; anim = { anim: "none", speed: 100 };
-      setBg(bg); setAnim(anim); sel.value = "none";
-      [[op, 100], [bl, 0], [spd, 100], [cRad, 14], [cBw, 1], [cSh, 50]].forEach(([c, v]) => { c.inp.value = String(v); c.inp.dispatchEvent(new Event("input")); });
-      item = { ...ITEM_DEFAULT };
-      setItem(item);
-      cCard.inp.value = "#888888"; cBdc.inp.value = "#888888";
-      refresh();
-    };
-    bCancel.onclick = revert;
-    bSave.onclick = async () => {
-      busy = true; refresh();
-      try {
-        const res = await api("/theme", { method: "POST", body: JSON.stringify(themeSnapshot(bg, anim, item)) });
-        savedTheme = res.theme;
-        setBg(savedTheme.bg); setAnim(savedTheme.anim); setItem(savedTheme.item || {});
-        updateBgSub();
-        toast("Tampilan tersimpan.");
-        if (!host) back.remove();
-      } catch (e) { toast(e.message || "Gagal menyimpan."); }
-      finally { busy = false; refresh(); }
-    };
-    refresh();
-  }
-  $("#bgbtn").onclick = () => show("edit");
   loadAccountTheme();  // dipanggil di sini: semua variabel tema sudah terdeklarasi
-  $("#thmbtn").onclick = () => show("edit");
-  (() => { const _st = localStorage.getItem("nova_theme"); const id = _st === null ? "krem" : (_st || "violet"); $("#thmsub").textContent = id === "custom" ? "Custom" : (THEMES.find((x) => x.id === id) || {}).name || "Klasik"; })();
   $("#verifybtn").onclick = async () => { try { await api("/email/resend", { method: "POST" }); toast("Tautan verifikasi dikirim. Cek kotak masuk dan folder spam."); } catch (e) { toast(e.message); } };
   $("#delbtn").onclick = async () => {
     const r = await dialog({ title: "Hapus akun?", desc: "Akun, pesan, kontak, story, foto dan video, serta grup dan saluran milikmu dihapus permanen. Tidak bisa dibatalkan.", fields: [{ name: "pw", label: "Masukkan password untuk konfirmasi", type: "password", auto: "current-password", required: true }], ok: "Hapus permanen" });
