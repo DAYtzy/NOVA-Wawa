@@ -58,7 +58,7 @@
     if (a2) root.style.setProperty("--c-acc2", a2);
     if (ik) root.style.setProperty("--c-ink", ik);
     if (ft) root.style.setProperty("--c-font", ft);
-    if (ns) root.setAttribute("data-nav", ns);
+    root.setAttribute("data-nav", ns || "glass");  // Liquid Glass jadi gaya default
     window.novaSetAnim(JSON.parse(get("nova_th_anim") || "null") || {});
     window.novaSetItem(JSON.parse(get("nova_th_item") || "null") || {});
   } catch (e) {}

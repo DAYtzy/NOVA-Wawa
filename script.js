@@ -418,6 +418,40 @@ async function initDashboard() {
   clock(); setInterval(clock, 1000);
   $("#annt").textContent = $("#annt2").textContent = me.announce || "Selamat datang di NOVA WAWA";
   document.querySelectorAll(".nav button").forEach((b) => (b.onclick = () => show(b.dataset.s)));
+  // geser pill navigasi dengan jari (gaya Liquid Glass): pill ikut jari, lalu menempel ke tab terdekat saat dilepas
+  (() => {
+    const nav = $(".nav"), ind = $("#navind");
+    const btns = () => [...nav.querySelectorAll("button")];
+    let drag = null, moved = false, suppressClick = false;
+    nav.addEventListener("pointerdown", (e) => {
+      if (document.documentElement.getAttribute("data-nav") !== "glass" || !ind || getComputedStyle(ind).display === "none" || e.button > 0) return;
+      const bs = btns(); if (!bs.length) return;
+      const first = bs[0], last = bs[bs.length - 1], w = ind._w ?? first.offsetWidth;
+      drag = { id: e.pointerId, x0: e.clientX, navL: nav.getBoundingClientRect().left + nav.clientLeft, w, min: first.offsetLeft, max: last.offsetLeft + last.offsetWidth - w };
+      moved = false;
+    });
+    nav.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x0;
+      if (!moved) { if (Math.abs(dx) < 6) return; moved = true; nav.setPointerCapture(e.pointerId); ind.classList.add("lq"); ind.style.transitionDuration = "0s"; }
+      const x = Math.max(drag.min, Math.min(drag.max, e.clientX - drag.navL - drag.w / 2));  // pill berpusat di bawah jari
+      ind.style.transform = "translateX(" + x + "px)"; ind._x = x; ind._w = drag.w;
+    });
+    const release = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const wasMoved = moved, x = ind._x, w = drag.w; drag = null; moved = false;
+      ind.classList.remove("lq");
+      if (!wasMoved) return;  // ketukan biasa: handler klik tombol yang bekerja
+      const cx = x + w / 2;
+      let best = null, bd = Infinity;
+      btns().forEach((b) => { const d = Math.abs(b.offsetLeft + b.offsetWidth / 2 - cx); if (d < bd) { bd = d; best = b; } });
+      suppressClick = true; setTimeout(() => (suppressClick = false), 350);
+      if (best) show(best.dataset.s);  // moveNavInd() memakai posisi pill sekarang sebagai titik awal animasi
+    };
+    nav.addEventListener("pointerup", release);
+    nav.addEventListener("pointercancel", release);
+    nav.addEventListener("click", (e) => { if (suppressClick) { e.stopPropagation(); e.preventDefault(); suppressClick = false; } }, true);
+  })();
   $("#logout").onclick = logout;
   $("#copy").onclick = () => navigator.clipboard.writeText(me.player_id).then(() => ($("#copysub").textContent = "Tersalin"));
 
