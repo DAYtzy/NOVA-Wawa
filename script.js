@@ -1779,7 +1779,7 @@ async function initDashboard() {
     try { const n = (await api("/me")).user; if (["badge", "verified", "owner", "mod", "cc", "is_staff"].some((k) => n[k] !== me[k])) { Object.assign(me, n); render(); } } catch {}
   });
   /* ----- polling pesan + sinyal ----- */
-  await Promise.all([loadContacts(), loadRooms(), loadStories(), loadChats(), loadPresence(), loadBlocks(), loadMutes(), loadChatPins()]);
+  await Promise.all([loadContacts(), loadRooms(), loadStories(), loadChats(), loadPresence(), loadBlocks(), loadChatPins()]);
   show("home");
   /* ----- keamanan akun: ganti password, blokir ----- */
   async function changePassword() {
@@ -2073,7 +2073,7 @@ async function initDashboard() {
     const on = !st.mutes.has(chat);
     try { await api("/mutes", { method: "POST", body: JSON.stringify({ chat, value: on }) }); on ? st.mutes.add(chat) : st.mutes.delete(chat); toast(on ? "Notifikasi dibisukan" : "Notifikasi diaktifkan"); } catch (e) { toast(e.message); }
   }
-  const toolActs = (chat) => [{ key: "pinchat", label: st.cpins.has(chat) ? "Lepas sematan chat" : "Sematkan chat di atas" }, { key: "mute", label: st.mutes.has(chat) ? "Aktifkan notifikasi" : "Bisukan notifikasi" }, { key: "search", label: "Cari pesan" }, { key: "media", label: "Media dan tautan" }, ...(!$("#form").hidden ? [{ key: "poll", label: "Buat polling" }] : [])];
+  const toolActs = (chat) => [{ key: "pinchat", label: st.cpins.has(chat) ? "Lepas sematan chat" : "Sematkan chat di atas" }, { key: "search", label: "Cari pesan" }, { key: "media", label: "Media dan tautan" }, ...(!$("#form").hidden ? [{ key: "poll", label: "Buat polling" }] : [])];
   function chatSearch() {
     document.querySelectorAll(".msearch").forEach((x) => x.remove());
     const bar = mk("div", null, "msearch"), inp = mk("input"), cnt = mk("small"), x = mk("button", null, "hb");
@@ -2238,9 +2238,7 @@ async function initDashboard() {
     if (r.about) hero.append(mk("p", r.about, "rabout"));
     const qa = mk("div", null, "rqa"), qbtn = (icon, label, fn) => { const b = mk("button", null, "qa"); b.type = "button"; b.append(ic(icon), mk("span", label)); b.onclick = fn; qa.append(b); return b; };
     qbtn("search", "Cari", () => { close(); chatSearch(); });
-    const mb = qbtn("mic", st.mutes.has(chat) ? "Aktifkan" : "Bisukan", async () => { await toggleMute(chat); mb.lastChild.textContent = st.mutes.has(chat) ? "Aktifkan" : "Bisukan"; });
-    if (canEdit) qbtn("userplus", grp ? "Undang" : "Bagikan", () => inviteMenu(r));
-    if (grp && canEdit) qbtn("plus", "Tambah", async () => { if (await addMembers(r)) { r = roomOf(chat) || r; hero.querySelector("small").textContent = "Grup · " + r.count + " anggota"; tabs.members(); } });
+    if (grp && canEdit) qbtn("plus", "Tambah", async () => { if (await addMembers(r)) { close(); roomInfo(roomOf(chat) || r); } });
     const tabBar = mk("div", null, "rtabs"), pane = mk("div", null, "rpane"), tabs = {};
     const defs = (grp || own ? [["members", "Anggota"]] : []).concat([["media", "Media"], ["set", "Pengaturan"]]);
     const setTab = (k) => { [...tabBar.children].forEach((b) => { const on = b.dataset.k === k; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); }); pane.replaceChildren(); tabs[k](); };
@@ -2278,26 +2276,7 @@ async function initDashboard() {
         add("Ganti nama dan deskripsi", renameRoom);
         add("Ganti foto " + jenis, async () => { const img = await pick(160, 0.75, 55000); await editRoom(r, { avatar: img }, "Foto diperbarui"); close(); roomInfo(roomOf(chat) || r); });
         if (r.avatar) add("Hapus foto " + jenis, async () => { await editRoom(r, { avatar: "" }, "Foto dihapus"); close(); roomInfo(roomOf(chat) || r); });
-        add("Tautan undangan", () => inviteMenu(r));
-        if (grp) {
-          const SL = { 0: "Mati", 10: "10 detik", 30: "30 detik", 60: "1 menit", 300: "5 menit" };
-          add("Mode lambat: " + (SL[r.slow || 0] || "Mati"), async () => {
-            const a = await dialog({ title: "Mode lambat", desc: "Anggota biasa hanya bisa kirim satu pesan per selang waktu. Admin dan pemilik tidak dibatasi.", ok: null, actions: Object.entries(SL).map(([k, l]) => ({ key: k, label: ((r.slow || 0) === Number(k) ? "✓ " : "") + l })) });
-            if (!a) return; try { await api("/rooms/" + r.id + "/settings", { method: "POST", body: JSON.stringify({ slow: Number(a.action) }) }); await loadRooms(); toast("Disimpan"); close(); roomInfo(roomOf(chat) || r); } catch (e) { toast(e.message); }
-          });
-          add("Pesan sambutan" + (r.welcome ? " (aktif)" : ""), async () => {
-            const f = await dialog({ title: "Pesan sambutan", desc: "Dikirim otomatis saat ada anggota baru. Kosongkan untuk mematikan.", fields: [{ name: "w", label: "Isi pesan", value: r.welcome || "", multiline: true, max: 300 }], ok: "Simpan" });
-            if (f) try { await api("/rooms/" + r.id + "/settings", { method: "POST", body: JSON.stringify({ welcome: f.w }) }); await loadRooms(); toast("Disimpan"); close(); roomInfo(roomOf(chat) || r); } catch (e) { toast(e.message); }
-          });
-        }
-        add("Log aktivitas admin", async () => {
-          try {
-            const { log } = await api("/rooms/" + r.id + "/log"), AC = { tambah: "menambah", keluarkan: "mengeluarkan", jadi_admin: "menjadikan admin", cabut_admin: "mencabut admin", ganti_nama: "mengganti nama jadi", mode_lambat: "mode lambat (detik)", sambutan: "mengubah pesan sambutan" };
-            await dialog({ title: "Log aktivitas admin", desc: log.length ? log.map((x) => short(x.t) + " · " + x.actor + " " + (AC[x.action] || x.action) + (x.detail ? " " + x.detail : "")).join("\n") : "Belum ada catatan.", ok: null });
-          } catch (e) { toast(e.message); }
-        });
       }
-      add(st.mutes.has(chat) ? "Aktifkan notifikasi" : "Bisukan notifikasi", async () => { await toggleMute(chat); tabs.set(); mb.lastChild.textContent = st.mutes.has(chat) ? "Aktifkan" : "Bisukan"; });
       if (grp || !own) add(grp ? "Keluar dari grup" : "Berhenti mengikuti", async () => { if (await leaveRoom(r)) close(); }, true);
       pane.replaceChildren(col);
     };

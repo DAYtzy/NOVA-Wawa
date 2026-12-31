@@ -2323,13 +2323,16 @@ def disappear_set(db, u):
     return jsonify(ok=True, secs=secs)
 
 
-def own_room(db, u, rid, allow_staff=False):
+def own_room(db, u, rid, allow_staff=False, allow_admin=False):
     r = db.get(Room, rid)
     if not r:
         return None, (jsonify(error="Tidak ditemukan."), 404)
-    if r.owner != u.player_id and not (allow_staff and is_staff(u)):
-        return None, (jsonify(error="Hanya pemilik yang bisa melakukan ini."), 403)
-    return r, None
+    if r.owner == u.player_id or (allow_staff and is_staff(u)):
+        return r, None
+    if allow_admin and db.query(RoomMember.id).filter_by(room_id=rid, player_id=u.player_id, room_admin=True).first():
+        return r, None
+    msg = "Hanya pemilik atau admin yang bisa melakukan ini." if allow_admin else "Hanya pemilik yang bisa melakukan ini."
+    return None, (jsonify(error=msg), 403)
 
 
 @app.get("/api/rooms/<int:rid>/members")
@@ -2343,7 +2346,8 @@ def room_members(db, u, rid):
         return jsonify(members=[], count=db.query(func.count(RoomMember.id)).filter(RoomMember.room_id == rid).scalar())
     ids = [m.player_id for m in db.query(RoomMember).filter_by(room_id=rid)]
     nm = {x.player_id: x.full_name for x in db.query(User).filter(User.player_id.in_(ids))}
-    return jsonify(members=[{"player_id": i, "full_name": nm.get(i, i), "owner": i == r.owner} for i in ids], count=len(ids))
+    adm = {m.player_id for m in db.query(RoomMember).filter_by(room_id=rid, room_admin=True)}
+    return jsonify(members=[{"player_id": i, "full_name": nm.get(i, i), "owner": i == r.owner, "room_admin": i in adm} for i in ids], count=len(ids))
 
 
 @app.post("/api/rooms/<int:rid>/leave")
@@ -2362,12 +2366,14 @@ def room_leave(db, u, rid):
 @app.post("/api/rooms/<int:rid>/kick")
 @authed
 def room_kick(db, u, rid):
-    r, err = own_room(db, u, rid, allow_staff=True)  # mod boleh kick anggota dari grup/saluran mana pun, bukan cuma pemilik grup itu
+    r, err = own_room(db, u, rid, allow_staff=True, allow_admin=True)  # mod boleh kick anggota dari grup/saluran mana pun, bukan cuma pemilik grup itu
     if err:
         return err
     pid = str((request.get_json(silent=True) or {}).get("player_id") or "").strip().upper()
     if pid == r.owner:
         return jsonify(error="Pemilik tidak bisa dikeluarkan."), 400
+    if r.owner != u.player_id and db.query(RoomMember.id).filter_by(room_id=rid, player_id=pid, room_admin=True).first():
+        return jsonify(error="Admin hanya bisa dikeluarkan oleh pemilik."), 403
     db.query(RoomMember).filter(RoomMember.room_id == rid, RoomMember.player_id == pid).delete(synchronize_session=False)
     if r.owner != u.player_id:
         audit(db, u, "kick_member", pid, "dari grup/saluran #%d (%s)" % (rid, r.name))
@@ -2375,15 +2381,17 @@ def room_kick(db, u, rid):
     return jsonify(ok=True)
 
 
+@app.post("/api/rooms/<int:rid>/add")
 @app.post("/api/rooms/<int:rid>/members")
 @authed
 def room_add(db, u, rid):
-    r, err = own_room(db, u, rid)
+    r, err = own_room(db, u, rid, allow_admin=True)
     if err:
         return err
     if r.kind != "group":
         return jsonify(error="Anggota saluran bergabung sendiri."), 400
-    raw = (request.get_json(silent=True) or {}).get("add") or []
+    _jd = request.get_json(silent=True) or {}
+    raw = _jd.get("add") or _jd.get("members") or []
     want = {str(x).strip().upper() for x in raw if isinstance(x, (str, int))} if isinstance(raw, list) else set()
     have = {m.player_id for m in db.query(RoomMember).filter_by(room_id=rid)}
     found = {x.player_id for x in db.query(User).filter(User.player_id.in_(list(want)))} if want else set()
@@ -2397,10 +2405,30 @@ def room_add(db, u, rid):
     return jsonify(added=len(new))
 
 
+@app.post("/api/rooms/<int:rid>/admin")
+@authed
+def room_admin_set(db, u, rid):
+    r, err = own_room(db, u, rid)  # hanya pemilik yang bisa mengangkat dan mencabut admin
+    if err:
+        return err
+    d_ = request.get_json(silent=True) or {}
+    pid = str(d_.get("player_id") or "").strip().upper()
+    val = bool(d_.get("value"))
+    if pid == r.owner:
+        return jsonify(error="Pemilik selalu admin."), 400
+    m = db.query(RoomMember).filter_by(room_id=rid, player_id=pid).first()
+    if not m:
+        return jsonify(error="Dia belum jadi anggota."), 400
+    m.room_admin = val
+    audit(db, u, "jadi_admin" if val else "cabut_admin", pid, "di grup/saluran #%d (%s)" % (rid, r.name))
+    db.commit()
+    return jsonify(ok=True)
+
+
 @app.post("/api/rooms/<int:rid>/rename")
 @authed
 def room_rename(db, u, rid):
-    r, err = own_room(db, u, rid)
+    r, err = own_room(db, u, rid, allow_admin=True)
     if err:
         return err
     d = request.get_json(silent=True) or {}
@@ -2418,7 +2446,7 @@ def room_rename(db, u, rid):
 @authed
 def room_edit(db, u, rid):
     """Dipakai web untuk ganti nama, deskripsi, dan foto grup/saluran. Hanya pemilik. Field yang tidak dikirim tidak diubah."""
-    r, err = own_room(db, u, rid)
+    r, err = own_room(db, u, rid, allow_admin=True)
     if err:
         return err
     d = request.get_json(silent=True) or {}
@@ -2443,7 +2471,7 @@ def room_edit(db, u, rid):
 @app.post("/api/rooms/<int:rid>/avatar")
 @authed
 def room_avatar(db, u, rid):
-    r, err = own_room(db, u, rid)
+    r, err = own_room(db, u, rid, allow_admin=True)
     if err:
         return err
     a = (request.get_json(silent=True) or {}).get("data") or ""
@@ -2571,8 +2599,9 @@ def rooms_get(db, u):
     mine = {m.room_id for m in db.query(RoomMember).filter_by(player_id=u.player_id)}
     cnt = dict(db.query(RoomMember.room_id, func.count(RoomMember.id)).group_by(RoomMember.room_id).all())
     av = {x.room_id: x.avatar for x in db.query(RoomExt).filter(RoomExt.room_id.in_(list(mine)))} if mine else {}
+    madm = {m.room_id for m in db.query(RoomMember).filter_by(player_id=u.player_id, room_admin=True)}
     return jsonify(rooms=[{"id": r.id, "kind": r.kind, "name": r.name, "about": r.about, "owner": r.owner,
-                           "count": cnt.get(r.id, 0), "joined": r.id in mine, "avatar": av.get(r.id, ""), "bdg": r.badge or ""}
+                           "count": cnt.get(r.id, 0), "joined": r.id in mine, "avatar": av.get(r.id, ""), "bdg": r.badge or "", "admin": r.id in madm}
                           for r in db.query(Room).order_by(Room.id.desc()) if r.kind == "channel" or r.id in mine])
 
 

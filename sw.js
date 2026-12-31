@@ -1,6 +1,8 @@
 /* Service worker NOVA WAWA: hanya untuk notifikasi push (tidak menyimpan cache, supaya aplikasi selalu terbaru). */
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+// Handler fetch kosong: hanya agar aplikasi bisa dipasang (installable) dan dibungkus jadi APK. Tanpa cache, jadi tidak menyimpan file lama.
+self.addEventListener("fetch", () => {});
 
 self.addEventListener("push", (e) => {
   let d = {};
