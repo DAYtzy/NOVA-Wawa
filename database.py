@@ -61,6 +61,7 @@ def init_db():
     _patch_column("user_meta", "banned_until", "TIMESTAMP")
     _patch_column("rooms", "badge", "VARCHAR(8)")
     _patch_column("priv_pref", "msg_vis", "VARCHAR(8)")
+    _patch_column("room_members", "room_admin", "BOOLEAN DEFAULT FALSE")
 
 
 def _patch_audit_log():
@@ -129,6 +130,7 @@ class RoomMember(Base):
     id = Column(Integer, primary_key=True)
     room_id = Column(Integer, nullable=False, index=True)
     player_id = Column(String(12), nullable=False, index=True)
+    room_admin = Column(Boolean, default=False)
 
 
 class Call(Base):
