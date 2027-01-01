@@ -1039,3 +1039,13 @@ html[data-theme="ios"] .dlg{background:color-mix(in srgb,var(--card) 70%,transpa
 html[data-theme="ios"] .fab{transition:transform .3s cubic-bezier(.2,.8,.2,1)}
 html[data-theme="ios"] .fab:active{transform:scale(.92)}
 
+/* ===== Landing page: tampilan lebih modern dengan aksen lime dari logo baru (hanya landing, animasi judul tidak diubah) ===== */
+body[data-page="landing"]{--l-grn:#C8F135;--l-bg:#0A0A0A;--l-bd:rgba(255,255,255,.12)}
+body[data-page="landing"] .lbtn.primary,body[data-page="landing"] .lnav-cta{background:#C8F135;color:#0B0B0B}
+body[data-page="landing"] .lbtn.primary:hover,body[data-page="landing"] .lnav-cta:hover{background:#D8FF5A}
+body[data-page="landing"] .lbtn{border-radius:14px}
+body[data-page="landing"] .lnav-cta{border-radius:999px;padding:.5rem 1.1rem}
+body[data-page="landing"] .lbadge{background:rgba(200,241,53,.08);border-color:rgba(200,241,53,.3);color:#E4FF9A}
+body[data-page="landing"] .lnav{background:rgba(10,10,10,.72);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%)}
+body[data-page="landing"] .lbtn.ghost:hover{border-color:#C8F135;color:#C8F135}
+
