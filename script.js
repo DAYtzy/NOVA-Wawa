@@ -431,6 +431,7 @@ async function initDashboard() {
       const first = bs[0], last = bs[bs.length - 1], w = ind._w ?? first.offsetWidth;
       drag = { id: e.pointerId, x0: e.clientX, navL: nav.getBoundingClientRect().left + nav.clientLeft, w, min: first.offsetLeft, max: last.offsetLeft + last.offsetWidth - w };
       moved = false;
+      ind.classList.add("press");
     });
     nav.addEventListener("pointermove", (e) => {
       if (!drag || e.pointerId !== drag.id) return;
@@ -442,7 +443,7 @@ async function initDashboard() {
     const release = (e) => {
       if (!drag || e.pointerId !== drag.id) return;
       const wasMoved = moved, x = ind._x, w = drag.w; drag = null; moved = false;
-      ind.classList.remove("lq");
+      ind.classList.remove("lq"); ind.classList.remove("press");
       if (!wasMoved) return;  // ketukan biasa: handler klik tombol yang bekerja
       const cx = x + w / 2;
       let best = null, bd = Infinity;
