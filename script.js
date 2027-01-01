@@ -1893,6 +1893,7 @@ async function initDashboard() {
     id = normTheme(id);
     scheduleThemeSave();
     document.documentElement.setAttribute("data-theme", id);
+    { const sb = document.getElementById("themesub"); if (sb) sb.textContent = (THEMES.find((t) => t.id === document.documentElement.getAttribute("data-theme")) || THEMES[0]).name; }
     if (id === "custom") {
       document.documentElement.style.setProperty("--c-acc", acc); document.documentElement.style.setProperty("--c-acc2", acc2);
       localStorage.setItem("nova_theme_acc", acc); localStorage.setItem("nova_theme_acc2", acc2);
