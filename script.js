@@ -322,6 +322,7 @@ async function initDashboard() {
     $("#fab").hidden = !["home", "upd"].includes(base); $("#fabt").hidden = base !== "upd";
     $(".nav").hidden = (id === "room" && !wide) || id === "explore" || id === "pusat";
     document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("on", b.dataset.s === (base === "explore" ? "upd" : base === "admin" ? "profile" : base === "pusat" ? "musik" : base)));
+    { const onProf = base === "profile" || base === "admin"; const npf = $("#navprof"); if (npf) npf.classList.toggle("on", onProf); document.body.classList.toggle("navprof-on", onProf); }
     moveNavInd();
     if (prevId !== id) { const el = $("#" + id); el.classList.remove("pagein"); void el.offsetWidth; el.classList.add("pagein"); }
     if (loaders[id]) loaders[id]();
@@ -418,6 +419,7 @@ async function initDashboard() {
   clock(); setInterval(clock, 1000);
   $("#annt").textContent = $("#annt2").textContent = me.announce || "Selamat datang di NOVA WAWA";
   document.querySelectorAll(".nav button").forEach((b) => (b.onclick = () => show(b.dataset.s)));
+  if ($("#navprof")) $("#navprof").onclick = () => show("profile");
   // geser pill navigasi dengan jari (gaya Liquid Glass): pill ikut jari, lalu menempel ke tab terdekat saat dilepas
   (() => {
     const nav = $(".nav"), ind = $("#navind");

@@ -1057,3 +1057,17 @@ body[data-page="landing"] .lbtn.ghost:hover{border-color:#C8F135;color:#C8F135}
   html[data-theme="standar"] .nav-ind.lq{scale:1;background:color-mix(in srgb,var(--blue) 24%,transparent);box-shadow:none}
 }
 
+/* ===== TEMA iOS (HP): navigasi 4 tab dalam pil + tombol Profil bulat di kanan ===== */
+.navprof{display:none}
+@media (max-width:899px){
+  html[data-theme="ios"] .nav{height:74px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);left:1.1rem;right:102px;border-radius:999px}
+  html[data-theme="ios"] .nav button{font-size:13px;font-weight:600;gap:4px}
+  html[data-theme="ios"] .nav button .ic{width:28px;height:28px}
+  html[data-theme="ios"] .nav button[data-s="profile"]{display:none}
+  html[data-theme="ios"] .nav-ind{top:.5rem;bottom:.5rem}
+  html[data-theme="ios"] body.navprof-on #navind{display:none}
+  html[data-theme="ios"] .navprof{display:grid;position:fixed;right:1.1rem;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);width:74px;height:74px;border-radius:50%;place-items:center;color:var(--ink);background:color-mix(in srgb,var(--card) 62%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.5);box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:4;cursor:pointer;padding:0}
+  html[data-theme="ios"] .navprof svg{width:30px;height:30px}
+  html[data-theme="ios"] .navprof.on{background:var(--blue);color:#fff}
+}
+
