@@ -423,7 +423,7 @@ async function initDashboard() {
   // geser pill navigasi dengan jari (gaya Liquid Glass): pill ikut jari, lalu menempel ke tab terdekat saat dilepas
   (() => {
     const nav = $(".nav"), ind = $("#navind");
-    const btns = () => [...nav.querySelectorAll("button")];
+    const btns = () => [...nav.querySelectorAll("button")].filter((b) => b.offsetWidth > 0);  // hanya tab yang terlihat (tab Profil bisa disembunyikan)
     let drag = null, moved = false, suppressClick = false;
     nav.addEventListener("pointerdown", (e) => {
       if (document.documentElement.getAttribute("data-nav") !== "glass" || !ind || getComputedStyle(ind).display === "none" || e.button > 0) return;
