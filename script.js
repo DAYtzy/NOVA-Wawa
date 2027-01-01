@@ -2376,25 +2376,7 @@ async function initDashboard() {
     badge_red_on: "memberi centang merah", badge_red_off: "mencabut centang merah", badge_gray_on: "memberi centang abu-abu", badge_gray_off: "mencabut centang abu-abu", badge_yellow_on: "memberi centang kuning", badge_yellow_off: "mencabut centang kuning", kick_member: "mengeluarkan anggota", resmi_on: "memberi title Resmi", resmi_off: "mencabut title Resmi" };
   const BADGES = [["red", "merah"], ["gray", "abu-abu"], ["yellow", "kuning"]];
   const emptyLi = (t) => { const li = mk("li", t, "hint"); return li; };
-  function buildIdentBox() {
-    if ($("#identbox")) return;
-    const box = mk("div", null, "card2 col"); box.id = "identbox";
-    box.append(mk("b", "Identitas pengirim resmi"), mk("small", "Dipakai saat owner, mod, atau CC mengirim pesan ke akun resmi NOVA WAWA. Kosongkan untuk nama default."));
-    for (const role of ["owner", "mod", "cc"]) {
-      const cur = IDENT[role] || {}; let foto = cur.avatar || "";
-      const row = mk("div", null, "ident-row"), prev = av(cur.name || ROLE_DEF[role], foto), info = mk("div", null, "ident-info");
-      const nm = mk("input"); nm.placeholder = "Nama (" + ROLE_DEF[role] + ")"; nm.value = cur.name || ""; nm.maxLength = 30;
-      const tt = mk("input"); tt.placeholder = "Title, contoh: Pemilik NOVA WAWA"; tt.value = cur.title || ""; tt.maxLength = 40;
-      const pk = mk("button", "Ganti foto", "pill"); pk.type = "button";
-      pk.onclick = async () => { const d = await pick(160, 0.8, 50000); if (d) { foto = d; prev.style.background = "url(" + d + ") center/cover"; } };
-      const sv = mk("button", "Simpan " + ROLE_DEF[role], "btn"); sv.type = "button";
-      sv.onclick = async () => { try { const r = await api("/admin/identity", { method: "POST", body: JSON.stringify({ role, name: nm.value.trim(), title: tt.value.trim(), avatar: foto }) }); IDENT = r.ident || IDENT; toast("Identitas " + ROLE_DEF[role] + " tersimpan"); } catch (e) { toast(e.message); } };
-      info.append(nm, tt, pk, sv); row.append(prev, info); box.append(row);
-    }
-    $("#admin").prepend(box);  // paling atas Panel Owner supaya langsung terlihat
-  }
   async function loadAdmin() {
-    if (me.owner) buildIdentBox();
     try {
       const q = $("#ausearch").value.trim();
       const own = !!me.is_owner, sec = own || !!me.resmi;
