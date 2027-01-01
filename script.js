@@ -1860,18 +1860,11 @@ async function initDashboard() {
   $("#secbtn").onclick = security;
   $("#legalbtn").onclick = () => window.open("terms.html", "_blank", "noopener");
   /* ----- tema tampilan: 5 pilihan siap pakai + custom (tersimpan per perangkat) ----- */
+  const normTheme = (id) => (["standar", "kartun", "ios"].includes(id) ? id : (id === "cartoon" ? "kartun" : "standar"));  // tema lama dipetakan ke 3 tema baru
   const THEMES = [
-    { id: "krem", name: "Krem Lembut", c1: "#b8655d", c2: "#6d8fb0", bg: "#f7f3ea" },
-    { id: "violet", name: "Klasik", c1: "#FFD93D", c2: "#FF4757", bg: "#FFF6DC" },
-    { id: "neon", name: "Nova Ungu", c1: "#6C5CE7", c2: "#5B8DF0", bg: "#0b0b14" },
-    { id: "forest", name: "Hutan", c1: "#2ED573", c2: "#2f9e8f", bg: "#0d1f14" },
-    { id: "redwhite", name: "Merah Putih", c1: "#E53935", c2: "#8c1c1c", bg: "#ffffff" },
-    { id: "mono", name: "Hitam Putih", c1: "#e5e5e5", c2: "#111111", bg: "#ffffff" },
-    { id: "cartoon", name: "Kartun", c1: "#FFC93C", c2: "#00AEEF", bg: "#E8F9FF" },
-    { id: "wa", name: "Simple (ala WA)", c1: "#128C7E", c2: "#34B7F1", bg: "#ECE5DD" },
-    { id: "immersive", name: "Immersive (Futuristik)", c1: "#22D3EE", c2: "#8b5cf6", bg: "#070b14" },
-    { id: "darkmode", name: "Dark Mode (Elegan)", c1: "#2F80FF", c2: "#60A5FA", bg: "#0b0f17" },
-    { id: "retro", name: "Retro (Vintage)", c1: "#C84B31", c2: "#4a7c7c", bg: "#F4E4C9" },
+    { id: "standar", name: "Standar (Soft)", c1: "#8F7CF0", c2: "#7FD6B6", bg: "#FBF7F2" },
+    { id: "kartun", name: "Kartun", c1: "#FFD23F", c2: "#1F1F1F", bg: "#E9F7FF" },
+    { id: "ios", name: "iOS (Liquid Glass)", c1: "#007AFF", c2: "#FF3B30", bg: "#F2F2F7" },
   ];
   const FONTS = [
     { id: "", name: "Mono", stack: '"JetBrains Mono",monospace' },
@@ -1897,8 +1890,9 @@ async function initDashboard() {
     return applyThemeLive(id, acc, acc2);
   }
   function applyThemeLive(id, acc, acc2) {
+    id = normTheme(id);
     scheduleThemeSave();
-    if (id === "violet") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", id);
+    document.documentElement.setAttribute("data-theme", id);
     if (id === "custom") {
       document.documentElement.style.setProperty("--c-acc", acc); document.documentElement.style.setProperty("--c-acc2", acc2);
       localStorage.setItem("nova_theme_acc", acc); localStorage.setItem("nova_theme_acc2", acc2);
@@ -1980,7 +1974,7 @@ async function initDashboard() {
     const g = (k) => localStorage.getItem(k), t = g("nova_theme"), fstack = g("nova_theme_font") || "";
     const sv = savedTheme || {};
     return {
-      preset: t === null ? "neon" : (t || "violet"),
+      preset: normTheme(t || "standar"),
       acc: g("nova_theme_acc") || "", acc2: g("nova_theme_acc2") || "", ink: g("nova_theme_ink") || "",
       font: (FONTS.find((f) => f.stack === fstack) || { id: "" }).id,
       bg: bg || sv.bg || { type: "none" },
@@ -1988,6 +1982,17 @@ async function initDashboard() {
       item: item || sv.item || ITEM_DEFAULT,
     };
   }
+  async function openThemePicker() {
+    const cur = document.documentElement.getAttribute("data-theme") || "standar";
+    const pick = await dialog({ title: "Tema tampilan", desc: "Pilih tampilan aplikasi. Pilihanmu tersimpan untuk akunmu.", ok: null, actions: THEMES.map((t) => ({ key: t.id, label: (t.id === cur ? "✓ " : "") + t.name })) });
+    const id = typeof pick === "string" ? pick : pick && pick.action;  // dialog mengembalikan { action: key }
+    if (!id) return;
+    applyThemeLive(id);
+    const nm = (THEMES.find((t) => t.id === id) || { name: id }).name;
+    const sub = $("#themesub"); if (sub) sub.textContent = nm;
+    toast("Tema diganti ke " + nm + ".");
+  }
+  if ($("#themebtn")) $("#themebtn").onclick = openThemePicker;
   function updateBgSub() {
     const el = $("#bgsub");
     if (!el) return;

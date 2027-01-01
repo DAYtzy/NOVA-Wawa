@@ -51,8 +51,9 @@
   };
   try {
     var t = get("nova_theme");
-    if (t === null) t = "ios";  // tema default sekarang iOS
-    if (t) root.setAttribute("data-theme", t);
+    if (t === null) t = "standar";
+    t = ["standar", "kartun", "ios"].includes(t) ? t : (t === "cartoon" ? "kartun" : "standar");
+    root.setAttribute("data-theme", t);
     var a1 = get("nova_theme_acc"), a2 = get("nova_theme_acc2"), ik = get("nova_theme_ink"), ft = get("nova_theme_font"), ns = get("nova_navstyle");
     if (a1) root.style.setProperty("--c-acc", a1);
     if (a2) root.style.setProperty("--c-acc2", a2);
