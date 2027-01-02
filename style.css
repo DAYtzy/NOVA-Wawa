@@ -1121,3 +1121,57 @@ html[data-theme="ios"] .nav-ind.lq{scale:1.12;background:linear-gradient(180deg,
   html[data-theme="ios"] body[data-page="dashboard"] .nav button{color:rgba(255,255,255,.8)}
   html[data-theme="ios"] body[data-page="dashboard"] .nav button.on{color:#0A84FF;background:rgba(10,132,255,.2)}
 }
+
+/* Animasi judul landing: kata tidak aktif buram, kata aktif tajam, bingkai meluncur halus (posisi tidak diubah) */
+.tw-word{opacity:.55;display:inline-block;transition:opacity .45s ease,color .45s ease,filter .45s ease;margin:0 .15em;color:#fff;filter:blur(5px)}
+.tw-word.tw-active{opacity:1;color:var(--l-grn);filter:blur(0)}
+.tw-frame{position:absolute;width:1px;height:1px;pointer-events:none;opacity:0;transition:opacity .25s,left .5s cubic-bezier(.2,.8,.2,1),top .5s cubic-bezier(.2,.8,.2,1),width .5s cubic-bezier(.2,.8,.2,1),height .5s cubic-bezier(.2,.8,.2,1)}
+.tw-frame.on{opacity:1}
+
+/* ===== LANDING: mengikuti tema dashboard (standar / kartun / ios) ===== */
+body[data-page="landing"]{--l-bg:var(--bg);--l-card:var(--card);--l-bd:var(--bd);--l-mut:var(--mut);--l-grn:var(--blue);color:var(--ink);background:var(--bg)}
+body[data-page="landing"] .lnav{background:color-mix(in srgb,var(--bg) 88%,transparent);border-bottom:1px solid var(--bd);color:var(--ink)}
+body[data-page="landing"] .lbadge{background:var(--card);border-color:var(--bd);color:var(--ink)}
+body[data-page="landing"] .lbtn.primary{background:var(--blue);color:#fff;border:0;border-radius:14px;box-shadow:0 6px 18px color-mix(in srgb,var(--blue) 30%,transparent)}
+body[data-page="landing"] .lbtn.primary:hover{background:var(--blue)}
+body[data-page="landing"] .lbtn.ghost{background:var(--card);border-color:var(--bd);color:var(--ink);border-radius:14px}
+body[data-page="landing"] .lbtn.ghost:hover{border-color:var(--blue);color:var(--blue)}
+body[data-page="landing"] .lhcard{background:var(--card);border:1px solid var(--bd);border-radius:18px;box-shadow:0 8px 24px rgba(60,50,90,.10)}
+body[data-page="landing"] .lfeat{color:var(--mut)}
+body[data-page="landing"] .lbtn{transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
+body[data-page="landing"] .lbtn:active{transform:scale(.97)}
+html[data-theme="kartun"] body[data-page="landing"] .lnav{background:#FFD23F;border-bottom:3px solid #1F1F1F;color:#1F1F1F}
+html[data-theme="kartun"] body[data-page="landing"] .lbadge{background:#fff;border:3px solid #1F1F1F;box-shadow:3px 3px 0 #1F1F1F;color:#1F1F1F;font-weight:900}
+html[data-theme="kartun"] body[data-page="landing"] .lbtn{border:3px solid #1F1F1F;box-shadow:4px 4px 0 #1F1F1F;font-weight:900;color:#1F1F1F;border-radius:14px}
+html[data-theme="kartun"] body[data-page="landing"] .lbtn.primary{background:#FFD23F;color:#1F1F1F}
+html[data-theme="kartun"] body[data-page="landing"] .lbtn.primary:hover{background:#FFD23F}
+html[data-theme="kartun"] body[data-page="landing"] .lbtn.ghost{background:#fff}
+html[data-theme="kartun"] body[data-page="landing"] .lbtn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 #1F1F1F}
+html[data-theme="kartun"] body[data-page="landing"] .lhcard{background:#fff;border:3px solid #1F1F1F;box-shadow:6px 6px 0 #1F1F1F;border-radius:20px}
+html[data-theme="ios"] body[data-page="landing"]{background:radial-gradient(60% 40% at 12% 8%,#CFE4FF 0%,transparent 60%),radial-gradient(50% 36% at 92% 28%,#FFDCEB 0%,transparent 62%),#F2F2F7;background-attachment:fixed}
+html[data-theme="ios"] body[data-page="landing"] .lnav{background:color-mix(in srgb,#fff 55%,transparent);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);border-bottom:.5px solid rgba(255,255,255,.6)}
+html[data-theme="ios"] body[data-page="landing"] .lbadge{background:color-mix(in srgb,#fff 60%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:.5px solid rgba(255,255,255,.7);color:#1C1C1E}
+html[data-theme="ios"] body[data-page="landing"] .lbtn{border-radius:16px;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+html[data-theme="ios"] body[data-page="landing"] .lbtn.primary{background:#007AFF;color:#fff;border:0}
+html[data-theme="ios"] body[data-page="landing"] .lbtn.primary:hover{background:#007AFF}
+html[data-theme="ios"] body[data-page="landing"] .lbtn.ghost{background:color-mix(in srgb,#fff 55%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:.5px solid rgba(255,255,255,.7);color:#1C1C1E}
+html[data-theme="ios"] body[data-page="landing"] .lbtn:active{transform:scale(.96)}
+html[data-theme="ios"] body[data-page="landing"] .lhcard{background:color-mix(in srgb,#fff 60%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:.5px solid rgba(255,255,255,.7);border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+
+
+/* LANDING (lanjutan): teks dan kartu ikut tema */
+body[data-page="landing"] .ltitle{color:var(--ink)}
+body[data-page="landing"] .ltitle .tw-word{color:color-mix(in srgb,var(--ink) 35%,transparent)}
+body[data-page="landing"] .ltitle .tw-word.tw-active{color:var(--blue)}
+body[data-page="landing"] .lnav-brand,body[data-page="landing"] .lnav-link{color:var(--ink)}
+body[data-page="landing"] .lhcard-head b,body[data-page="landing"] .lhcard-stat b,body[data-page="landing"] .lrow{color:var(--ink)}
+body[data-page="landing"] .lhcard-stat,body[data-page="landing"] .lrow{background:var(--card);border:1px solid var(--bd)}
+body[data-page="landing"] .ltime,body[data-page="landing"] .lhcard-stat small{color:var(--mut)}
+body[data-page="landing"] .ltag{background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue);border-color:transparent}
+html[data-theme="kartun"] body[data-page="landing"] .ltitle .tw-word{color:rgba(31,31,31,.35)}
+html[data-theme="kartun"] body[data-page="landing"] .ltitle .tw-word.tw-active{color:#2DA5FF}
+html[data-theme="kartun"] body[data-page="landing"] .lhcard-stat,html[data-theme="kartun"] body[data-page="landing"] .lrow{background:#fff;border:3px solid #1F1F1F;box-shadow:2px 2px 0 #1F1F1F;border-radius:12px}
+html[data-theme="kartun"] body[data-page="landing"] .ltag{background:#3EC70B;color:#1F1F1F;border:3px solid #1F1F1F;font-weight:900}
+html[data-theme="ios"] body[data-page="landing"] .ltitle .tw-word{color:rgba(0,0,0,.28)}
+html[data-theme="ios"] body[data-page="landing"] .ltitle .tw-word.tw-active{color:#007AFF}
+html[data-theme="ios"] body[data-page="landing"] .lhcard-stat,html[data-theme="ios"] body[data-page="landing"] .lrow{background:color-mix(in srgb,#fff 60%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:.5px solid rgba(255,255,255,.7)}
