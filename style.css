@@ -1175,3 +1175,35 @@ html[data-theme="kartun"] body[data-page="landing"] .ltag{background:#3EC70B;col
 html[data-theme="ios"] body[data-page="landing"] .ltitle .tw-word{color:rgba(0,0,0,.28)}
 html[data-theme="ios"] body[data-page="landing"] .ltitle .tw-word.tw-active{color:#007AFF}
 html[data-theme="ios"] body[data-page="landing"] .lhcard-stat,html[data-theme="ios"] body[data-page="landing"] .lrow{background:color-mix(in srgb,#fff 60%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:.5px solid rgba(255,255,255,.7)}
+
+/* LANDING iOS: teks ikut mode terang/gelap HP, selalu kontras dengan latar */
+html[data-theme="ios"] body[data-page="landing"]{--ink:#1C1C1E;--mut:#6B6B70;--card:#fff;--bd:rgba(60,60,67,.14);color:#1C1C1E}
+html[data-theme="ios"] body[data-page="landing"] .lnav-brand,html[data-theme="ios"] body[data-page="landing"] .lnav-link,html[data-theme="ios"] body[data-page="landing"] .lhcard-head b,html[data-theme="ios"] body[data-page="landing"] .lhcard-stat b,html[data-theme="ios"] body[data-page="landing"] .lrow{color:#1C1C1E}
+html[data-theme="ios"] body[data-page="landing"] .ltitle .tw-word{color:rgba(0,0,0,.28)}
+@media (prefers-color-scheme:dark){
+  html[data-theme="ios"] body[data-page="landing"]{--ink:#F2F2F7;--mut:#8E8E93;--card:#1C1C1E;--bd:rgba(84,84,88,.6);background:radial-gradient(60% 40% at 12% 8%,#1B2A4A 0%,transparent 60%),radial-gradient(50% 36% at 92% 28%,#3A1F34 0%,transparent 62%),#000;background-attachment:fixed;color:#F2F2F7}
+  html[data-theme="ios"] body[data-page="landing"] .lnav{background:color-mix(in srgb,#1C1C1E 55%,transparent);border-bottom:.5px solid rgba(255,255,255,.12)}
+  html[data-theme="ios"] body[data-page="landing"] .lnav-brand,html[data-theme="ios"] body[data-page="landing"] .lnav-link,html[data-theme="ios"] body[data-page="landing"] .lhcard-head b,html[data-theme="ios"] body[data-page="landing"] .lhcard-stat b,html[data-theme="ios"] body[data-page="landing"] .lrow{color:#F2F2F7}
+  html[data-theme="ios"] body[data-page="landing"] .lbadge{background:color-mix(in srgb,#1C1C1E 60%,transparent);border:.5px solid rgba(255,255,255,.14);color:#F2F2F7}
+  html[data-theme="ios"] body[data-page="landing"] .lbtn.ghost{background:color-mix(in srgb,#1C1C1E 55%,transparent);border:.5px solid rgba(255,255,255,.14);color:#F2F2F7}
+  html[data-theme="ios"] body[data-page="landing"] .lhcard{background:color-mix(in srgb,#1C1C1E 60%,transparent);border:.5px solid rgba(255,255,255,.14);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  html[data-theme="ios"] body[data-page="landing"] .lhcard-stat,html[data-theme="ios"] body[data-page="landing"] .lrow{background:color-mix(in srgb,#2C2C2E 60%,transparent);border:.5px solid rgba(255,255,255,.12)}
+  html[data-theme="ios"] body[data-page="landing"] .ltitle .tw-word{color:rgba(255,255,255,.28)}
+  html[data-theme="ios"] body[data-page="landing"] .ltitle .tw-word.tw-active{color:#0A84FF}
+  html[data-theme="ios"] body[data-page="landing"] .lhcard-stat small,html[data-theme="ios"] body[data-page="landing"] .ltime{color:#8E8E93}
+}
+
+/* LANDING iOS: selalu gelap (tidak mengikuti mode HP), warna sama seperti tampilan gelap dashboard */
+html[data-theme="ios"] body[data-page="landing"]{--ink:#F2F2F7;--mut:#8E8E93;--card:#1C1C1E;--bd:rgba(84,84,88,.6);background:radial-gradient(60% 40% at 12% 8%,#1B2A4A 0%,transparent 60%),radial-gradient(50% 36% at 92% 28%,#3A1F34 0%,transparent 62%),#000;background-attachment:fixed;color:#F2F2F7}
+html[data-theme="ios"] body[data-page="landing"] .lnav{background:color-mix(in srgb,#1C1C1E 55%,transparent);border-bottom:.5px solid rgba(255,255,255,.12)}
+html[data-theme="ios"] body[data-page="landing"] .lnav-brand,html[data-theme="ios"] body[data-page="landing"] .lnav-link,html[data-theme="ios"] body[data-page="landing"] .lhcard-head b,html[data-theme="ios"] body[data-page="landing"] .lhcard-stat b,html[data-theme="ios"] body[data-page="landing"] .lrow{color:#F2F2F7}
+html[data-theme="ios"] body[data-page="landing"] .lbadge{background:color-mix(in srgb,#1C1C1E 60%,transparent);border:.5px solid rgba(255,255,255,.14);color:#F2F2F7}
+html[data-theme="ios"] body[data-page="landing"] .lbtn.primary{background:var(--blue);color:#fff;border:0}
+html[data-theme="ios"] body[data-page="landing"] .lbtn.ghost{background:color-mix(in srgb,#1C1C1E 55%,transparent);border:.5px solid rgba(255,255,255,.14);color:#F2F2F7}
+html[data-theme="ios"] body[data-page="landing"] .lhcard{background:color-mix(in srgb,#1C1C1E 60%,transparent);border:.5px solid rgba(255,255,255,.14);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+html[data-theme="ios"] body[data-page="landing"] .lhcard-stat,html[data-theme="ios"] body[data-page="landing"] .lrow{background:color-mix(in srgb,#2C2C2E 60%,transparent);border:.5px solid rgba(255,255,255,.12)}
+html[data-theme="ios"] body[data-page="landing"] .lhcard-stat small,html[data-theme="ios"] body[data-page="landing"] .ltime,html[data-theme="ios"] body[data-page="landing"] .lfeat{color:#8E8E93}
+html[data-theme="ios"] body[data-page="landing"] .ltitle .tw-word{color:rgba(255,255,255,.28)}
+html[data-theme="ios"] body[data-page="landing"] .ltitle .tw-word.tw-active{color:var(--blue)}
+html[data-theme="ios"] body[data-page="landing"] .lnav-cta{background:var(--blue);color:#fff}
+html[data-theme="ios"] body[data-page="landing"] .lnav-cta:hover{background:var(--blue)}
