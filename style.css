@@ -1113,3 +1113,11 @@ html[data-theme="ios"] .nav-ind.lq{scale:1.12;background:linear-gradient(180deg,
 @media (min-width:900px){ html[data-theme="ios"]{--railw:124px} }
 /* PRATINJAU: layout desktop iOS memakai ruang kiri yang cukup untuk sidebar kaca */
 @media (min-width:900px){ html[data-theme="ios"] body[data-page="dashboard"]{--railw:124px} }
+
+/* Desktop iOS mode gelap: sidebar kaca gelap dengan teks jelas semua tab */
+@media (min-width:900px) and (prefers-color-scheme:dark){
+  html[data-theme="ios"] body{background:radial-gradient(70% 55% at 8% 10%,#1B2A4A 0%,transparent 60%),radial-gradient(60% 50% at 95% 20%,#3A1F34 0%,transparent 62%),#0A0A0F;background-attachment:fixed}
+  html[data-theme="ios"] body[data-page="dashboard"] .nav{background:color-mix(in srgb,#1C1C1E 55%,transparent);border-color:rgba(255,255,255,.14)}
+  html[data-theme="ios"] body[data-page="dashboard"] .nav button{color:rgba(255,255,255,.8)}
+  html[data-theme="ios"] body[data-page="dashboard"] .nav button.on{color:#0A84FF;background:rgba(10,132,255,.2)}
+}
