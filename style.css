@@ -1207,3 +1207,17 @@ html[data-theme="ios"] body[data-page="landing"] .ltitle .tw-word{color:rgba(255
 html[data-theme="ios"] body[data-page="landing"] .ltitle .tw-word.tw-active{color:var(--blue)}
 html[data-theme="ios"] body[data-page="landing"] .lnav-cta{background:var(--blue);color:#fff}
 html[data-theme="ios"] body[data-page="landing"] .lnav-cta:hover{background:var(--blue)}
+
+/* MENU DOWNLOAD (landing) */
+.dlsheet{position:fixed;inset:0;z-index:50;display:grid;place-items:end center;padding:16px;background:rgba(0,0,0,.35);opacity:0;transition:opacity .25s}
+.dlsheet[hidden]{display:none}
+.dlsheet.on{opacity:1}
+.dlcard{width:min(420px,100%);padding:20px;border-radius:22px;background:var(--card);color:var(--ink);box-shadow:0 20px 50px rgba(0,0,0,.25);transform:translateY(24px);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.dlsheet.on .dlcard{transform:none}
+.dlcard b{font-size:18px}
+.dlcard p{color:var(--mut);margin:.4rem 0 1rem;font-size:14px}
+.dlcard .lbtn{width:100%;justify-content:center;margin-bottom:.6rem}
+.dlcard .lbtn:disabled{opacity:.5;cursor:not-allowed}
+html[data-theme="kartun"] .dlcard{background:#fff;border:3px solid #1F1F1F;box-shadow:6px 6px 0 #1F1F1F;border-radius:20px}
+html[data-theme="ios"] .dlcard{background:color-mix(in srgb,#1C1C1E 85%,transparent);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:.5px solid rgba(255,255,255,.14);box-shadow:0 20px 50px rgba(0,0,0,.45)}
+
