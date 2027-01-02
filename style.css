@@ -1221,3 +1221,25 @@ html[data-theme="ios"] body[data-page="landing"] .lnav-cta:hover{background:var(
 html[data-theme="kartun"] .dlcard{background:#fff;border:3px solid #1F1F1F;box-shadow:6px 6px 0 #1F1F1F;border-radius:20px}
 html[data-theme="ios"] .dlcard{background:color-mix(in srgb,#1C1C1E 85%,transparent);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:.5px solid rgba(255,255,255,.14);box-shadow:0 20px 50px rgba(0,0,0,.45)}
 
+/* HALAMAN LOGIN mengikuti tema (standar / kartun / ios) */
+html[data-theme="standar"]:has(>body[data-page="login"]){--bg:#FBF7F2;--card:#FFFFFF;--card-ink:#2F3441;--ink:#2F3441;--mut:#8A8F9C;--y:#E9DDFB;--blue:#8F7CF0;--bd:rgba(47,52,65,.10);--shadow:rgba(90,70,120,.12)}
+html[data-theme="standar"]:has(>body[data-page="login"]) .btn:not(.ghost){background:#8F7CF0;color:#fff;border:0;box-shadow:0 4px 14px rgba(143,124,240,.3)!important}
+html[data-theme="standar"]:has(>body[data-page="login"]) .card{border-radius:22px;box-shadow:0 8px 24px rgba(90,70,120,.12)!important}
+html[data-theme="standar"]:has(>body[data-page="login"]) .vbox{border-radius:22px;box-shadow:0 8px 24px rgba(90,70,120,.18)!important}
+html[data-theme="standar"]:has(>body[data-page="login"]) .tab.active{background:#E9DDFB;color:#2F3441}
+html[data-theme="kartun"]:has(>body[data-page="login"]){--bg:#E9F7FF;--card:#FFFFFF;--card-ink:#1F1F1F;--ink:#1F1F1F;--mut:#3D3D3D;--y:#FFD23F;--blue:#2DA5FF;--bd:#1F1F1F;--shadow:#1F1F1F}
+html[data-theme="kartun"]:has(>body[data-page="login"]) .btn:not(.ghost){background:#FFD23F;color:#1F1F1F;border:3px solid #1F1F1F;border-radius:14px;font-weight:900;box-shadow:4px 4px 0 #1F1F1F!important}
+html[data-theme="kartun"]:has(>body[data-page="login"]) .card{background:#fff;border:3px solid #1F1F1F;border-radius:20px;box-shadow:6px 6px 0 #1F1F1F!important}
+html[data-theme="kartun"]:has(>body[data-page="login"]) .vbox{border:3px solid #1F1F1F;border-radius:16px;box-shadow:5px 5px 0 #1F1F1F!important}
+html[data-theme="kartun"]:has(>body[data-page="login"]) .tabs{border:3px solid #1F1F1F;border-radius:14px}
+html[data-theme="kartun"]:has(>body[data-page="login"]) .tab.active{background:#FFD23F;color:#1F1F1F;font-weight:900}
+html[data-theme="kartun"]:has(>body[data-page="login"]) input{background:#fff;border:3px solid #1F1F1F;border-radius:12px;color:#1F1F1F;box-shadow:2px 2px 0 #1F1F1F!important}
+html[data-theme="ios"]:has(>body[data-page="login"]){--bg:#000;--card:#1C1C1E;--card-ink:#F2F2F7;--ink:#F2F2F7;--mut:#8E8E93;--y:rgba(10,132,255,.25);--blue:#007AFF;--bd:rgba(84,84,88,.6);--shadow:rgba(0,0,0,.5)}
+html[data-theme="ios"] body[data-page="login"]{background:radial-gradient(60% 40% at 12% 8%,#1B2A4A 0%,transparent 60%),radial-gradient(50% 36% at 92% 28%,#3A1F34 0%,transparent 62%),#000;background-attachment:fixed}
+html[data-theme="ios"]:has(>body[data-page="login"]) .btn:not(.ghost){background:#007AFF;color:#fff;border:0;border-radius:14px;box-shadow:0 6px 18px rgba(0,122,255,.3)!important}
+html[data-theme="ios"]:has(>body[data-page="login"]) .card{background:color-mix(in srgb,#1C1C1E 78%,transparent);border:.5px solid rgba(255,255,255,.14);border-radius:22px;box-shadow:0 20px 50px rgba(0,0,0,.45)!important}
+html[data-theme="ios"]:has(>body[data-page="login"]) .vbox{border:.5px solid rgba(255,255,255,.14);border-radius:22px;box-shadow:0 12px 30px rgba(0,0,0,.45)!important}
+html[data-theme="ios"]:has(>body[data-page="login"]) .tabs{border:.5px solid rgba(255,255,255,.14);border-radius:12px}
+html[data-theme="ios"]:has(>body[data-page="login"]) .tab.active{background:rgba(0,122,255,.3);color:#fff}
+html[data-theme="ios"]:has(>body[data-page="login"]) input{background:rgba(255,255,255,.08);border:.5px solid rgba(255,255,255,.14);color:#F2F2F7;box-shadow:none!important}
+
